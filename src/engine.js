@@ -758,7 +758,17 @@
     rPr.insertBefore(v, ref);
   }
 
-  function applyToSegments(segs, edits) {
+  function setNodeText(n, t) {
+    if (n.nodeType === 3) { n.data = t; n.nodeValue = t; }
+    else { n.textContent = t; preserve(n); }
+  }
+  function docxSup(target, a, b) {
+    const mid = splitRun(target.node, a);
+    splitRun(mid, b - a);
+    setSuperscript(mid.parentNode);
+  }
+  function applyToSegments(segs, edits, supFn) {
+    supFn = supFn || docxSup;
     const sorted = edits.slice().sort((x, y) => y.start - x.start || (y.end - y.start) - (x.end - x.start));
     let done = 0;
     for (const e of sorted) {
@@ -770,7 +780,7 @@
           const s = over[k];
           const a = Math.max(e.start, s.start) - s.start, b = Math.min(e.end, s.start + s.len) - s.start;
           s.text = s.text.slice(0, a) + s.text.slice(b);
-          s.node.textContent = s.text; preserve(s.node);
+          setNodeText(s.node, s.text);
         }
         target = over[0];
         off = e.start - target.start;
@@ -785,12 +795,10 @@
         off = e.start - target.start;
         target.text = target.text.slice(0, off) + e.rep + target.text.slice(off);
       }
-      target.node.textContent = target.text; preserve(target.node);
-      if (e.sup && e.sup[1] > e.sup[0]) {
-        const mid = splitRun(target.node, off + e.sup[0]);
-        splitRun(mid, e.sup[1] - e.sup[0]);
-        setSuperscript(mid.parentNode);
-        target.text = target.node.textContent;
+      setNodeText(target.node, target.text);
+      if (e.sup && e.sup[1] > e.sup[0] && supFn !== 'none') {
+        supFn(target, off + e.sup[0], off + e.sup[1]);
+        target.text = target.node.nodeType === 3 ? target.node.data : target.node.textContent;
       }
       done++;
     }
@@ -814,7 +822,7 @@
         if (hasAncestor(p, 'Fallback')) continue;
         const segs = collectSegments(p);
         if (!segs.some(s => s.edit)) continue;
-        paragraphs.push({ el: p, segs, text: segs.map(s => s.text).join(''), part: name });
+        paragraphs.push({ el: p, segs, text: segs.map(s => s.text).join(''), part: name, recollect: () => collectSegments(p) });
       }
       parts.push({ name, doc, paragraphs, decl: /^<\?xml[^>]*\?>/.exec(xml) });
     }
@@ -828,6 +836,183 @@
       model.zip.file(part.name, xml);
     }
     return model.zip.generateAsync({ type: env.outType || 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Formats XML : ODT (LibreOffice), XLIFF (outils de TAO), IDML        */
+  /* ------------------------------------------------------------------ */
+  const TNS = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
+  const STNS = 'urn:oasis:names:tc:opendocument:xmlns:style:1.0';
+  const ONS = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
+
+  function segList() {
+    const segs = []; let pos = 0;
+    const push = s => { s.start = pos; s.len = s.text.length; pos += s.len; segs.push(s); };
+    const pushText = n => push({ node: n, text: n.data, edit: true, sup: false, lang: null });
+    const pushFixed = t => push({ text: t, edit: false });
+    return { segs, push, pushText, pushFixed };
+  }
+  function paraOf(el, segsFn, extra) {
+    const segs = segsFn();
+    return Object.assign({ el, segs, text: segs.map(x => x.text).join(''), recollect: segsFn }, extra || {});
+  }
+  const elementsByLocal = (doc, name) => Array.from(doc.getElementsByTagName('*')).filter(e => e.localName === name);
+
+  // ---- ODT
+  const ODT_DESCEND = new Set(['span', 'a', 'meta', 'ruby', 'ruby-base']);
+  function odtNormalize(doc) {
+    for (const sp of Array.from(doc.getElementsByTagNameNS(TNS, 's'))) {
+      const c = parseInt(sp.getAttributeNS(TNS, 'c') || sp.getAttribute('text:c') || '1', 10) || 1;
+      sp.parentNode.replaceChild(doc.createTextNode(' '.repeat(c)), sp);
+    }
+  }
+  function odtSegments(p) {
+    const L = segList();
+    (function walk(node) {
+      for (let c = node.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { if (c.data) L.pushText(c); continue; }
+        if (c.nodeType !== 1) continue;
+        if (c.namespaceURI === TNS) {
+          const ln = c.localName;
+          if (ln === 'tab') L.pushFixed('\t');
+          else if (ln === 'line-break') L.pushFixed('\n');
+          else if (ODT_DESCEND.has(ln)) walk(c);
+          else if (ln === 'p' || ln === 'h' || ln === 'list') continue;
+          else if (ln === 'note') L.pushFixed('￼');
+          else if (c.textContent) L.pushFixed(c.textContent);   // champs (date, numéro de page…) : intouchables
+        }
+      }
+    })(p);
+    return L.segs;
+  }
+  // réencode les espaces que LibreOffice réduirait (début, fin, espaces consécutives)
+  function odtEncodeSpaces(p) {
+    const doc = p.ownerDocument;
+    const texts = [];
+    (function walk(node) {
+      for (let c = node.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) texts.push(c);
+        else if (c.nodeType === 1 && c.namespaceURI === TNS && ODT_DESCEND.has(c.localName)) walk(c);
+      }
+    })(p);
+    const all = texts.map(t => t.data).join('');
+    let k = 0;
+    for (const t of texts) {
+      const str = t.data, frag = [];
+      let buf = '', i = 0;
+      while (i < str.length) {
+        const g = k + i;
+        if (str[i] === ' ' && (g === 0 || all[g - 1] === ' ' || g === all.length - 1)) {
+          let n = 0; while (i + n < str.length && str[i + n] === ' ') n++;
+          if (buf) { frag.push(doc.createTextNode(buf)); buf = ''; }
+          const sp = doc.createElementNS(TNS, 'text:s'); if (n > 1) sp.setAttributeNS(TNS, 'text:c', String(n));
+          frag.push(sp); i += n;
+        } else { buf += str[i]; i++; }
+      }
+      k += str.length;
+      if (frag.length) { if (buf) frag.push(doc.createTextNode(buf)); for (const f of frag) t.parentNode.insertBefore(f, t); t.parentNode.removeChild(t); }
+    }
+  }
+  function odtEnsureSupStyle(doc) {
+    if (doc.__proteSup) return;
+    let auto = doc.getElementsByTagNameNS(ONS, 'automatic-styles')[0];
+    const root = doc.documentElement;
+    if (!auto) { auto = doc.createElementNS(ONS, 'office:automatic-styles'); const body = doc.getElementsByTagNameNS(ONS, 'body')[0]; root.insertBefore(auto, body || null); }
+    const st = doc.createElementNS(STNS, 'style:style');
+    st.setAttributeNS(STNS, 'style:name', 'ProteExposant'); st.setAttributeNS(STNS, 'style:family', 'text');
+    const tp = doc.createElementNS(STNS, 'style:text-properties'); tp.setAttributeNS(STNS, 'style:text-position', 'super 58%');
+    st.appendChild(tp); auto.appendChild(st); doc.__proteSup = true;
+  }
+  function odtSup(target, a, b) {
+    const t = target.node, doc = t.ownerDocument;
+    odtEnsureSupStyle(doc);
+    const mid = t.splitText(a); mid.splitText(b - a);
+    const span = doc.createElementNS(TNS, 'text:span'); span.setAttributeNS(TNS, 'text:style-name', 'ProteExposant');
+    mid.parentNode.insertBefore(span, mid); span.appendChild(mid);
+  }
+  async function loadOdt(buffer, env) {
+    const zip = await env.JSZip.loadAsync(buffer);
+    const xml = await zip.file('content.xml').async('string');
+    const doc = env.parse(xml);
+    odtNormalize(doc);
+    const paragraphs = [];
+    for (const name of ['p', 'h']) for (const el of Array.from(doc.getElementsByTagNameNS(TNS, name))) paragraphs.push(el);
+    // ordre du document
+    const order = new Map(); let k = 0; (function walk(n) { for (let c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) { order.set(c, k++); walk(c); } })(doc);
+    paragraphs.sort((x, y) => order.get(x) - order.get(y));
+    const paras = paragraphs.map(el => paraOf(el, () => odtSegments(el), { supFn: odtSup })).filter(p => p.segs.some(s => s.edit));
+    return { kind: 'odt', zip, parts: [{ name: 'content.xml', doc, paragraphs: paras, decl: /^<\?xml[^>]*\?>/.exec(xml) }] };
+  }
+
+  // ---- XLIFF (1.2, 2.x, SDLXLIFF de Trados, MQXLIFF de memoQ) : seules les cibles (<target>) sont corrigées
+  const XLIFF_CODES = new Set(['x', 'bx', 'ex', 'ph', 'bpt', 'ept', 'it', 'sc', 'ec', 'cp', 'sm', 'em']);
+  function xliffSegments(t) {
+    const L = segList();
+    (function walk(node) {
+      for (let c = node.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { if (c.data) L.pushText(c); }
+        else if (c.nodeType === 1) { if (XLIFF_CODES.has(c.localName)) L.pushFixed('￼'); else walk(c); }
+      }
+    })(t);
+    return L.segs;
+  }
+  function loadXliff(buffer, env) {
+    const { text, bom } = decodeText(new Uint8Array(buffer));
+    const doc = env.parse(text);
+    const targets = elementsByLocal(doc, 'target').filter(t => !hasAncestor(t, 'alt-trans'));
+    const paras = targets.map(el => paraOf(el, () => xliffSegments(el), { supFn: 'none' })).filter(p => p.segs.some(s => s.edit));
+    return { kind: 'xliff', parts: [{ name: null, doc, paragraphs: paras, decl: /^<\?xml[^>]*\?>/.exec(text) }], bom };
+  }
+
+  // ---- IDML (InDesign) : textes des fichiers Stories/*.xml
+  function idmlParagraphs(story) {
+    const out = [];
+    function container(el) {
+      let L = segList();
+      const flush = () => { if (L.segs.some(s => s.edit)) { const segs = L.segs; out.push({ el, segs, text: segs.map(x => x.text).join(''), supFn: 'none', recollect: () => segs.map(sg => sg.edit ? Object.assign(sg, { text: sg.node.data }) : sg).reduce((acc, sg) => { sg.start = acc.pos; sg.len = sg.text.length; acc.pos += sg.len; acc.list.push(sg); return acc; }, { pos: 0, list: [] }).list }); } L = segList(); };
+      (function walk(n) {
+        for (let c = n.firstChild; c; c = c.nextSibling) {
+          if (c.nodeType !== 1) continue;
+          const ln = c.localName;
+          if (ln === 'Content') {
+            for (let t = c.firstChild; t; t = t.nextSibling) {
+              if (t.nodeType === 3) { if (t.data) L.pushText(t); }
+              else if (t.nodeType === 7) L.pushFixed('￼');
+            }
+          } else if (ln === 'Br') flush();
+          else if (ln === 'Footnote' || ln === 'Note' || ln === 'Cell') { L.pushFixed('￼'); container(c); }
+          else if (ln === 'Properties' || ln === 'XMLAttribute') continue;
+          else if (ln === 'Change' && /Deleted/i.test(c.getAttribute('ChangeType') || '')) continue;
+          else walk(c);
+        }
+      })(el);
+      flush();
+    }
+    container(story);
+    return out;
+  }
+  async function loadIdml(buffer, env) {
+    const zip = await env.JSZip.loadAsync(buffer);
+    const parts = [];
+    for (const name of Object.keys(zip.files).filter(n => /^Stories\/.*\.xml$/i.test(n)).sort()) {
+      const xml = await zip.file(name).async('string');
+      const doc = env.parse(xml);
+      const paragraphs = [];
+      for (const st of elementsByLocal(doc, 'Story').filter(e => !e.namespaceURI)) paragraphs.push(...idmlParagraphs(st));
+      if (paragraphs.length) parts.push({ name, doc, paragraphs, decl: /^<\?xml[^>]*\?>/.exec(xml) });
+    }
+    return { kind: 'idml', zip, parts };
+  }
+
+  async function saveZipXml(model, env, mime) {
+    for (const part of model.parts) {
+      if (model.kind === 'odt') part.paragraphs.forEach(p => odtEncodeSpaces(p.el));
+      let xml = env.serialize(part.doc);
+      if (!/^<\?xml/.test(xml)) xml = (part.decl ? part.decl[0] : '<?xml version="1.0" encoding="UTF-8"?>') + (model.kind === 'docx' ? '\r\n' : '\n') + xml;
+      model.zip.file(part.name, xml);
+    }
+    if (model.zip.file('mimetype')) model.zip.file('mimetype', await model.zip.file('mimetype').async('string'), { compression: 'STORE' });
+    return model.zip.generateAsync({ type: env.outType || 'blob', compression: 'DEFLATE', mimeType: mime });
   }
 
   /* ------------------------------------------------------------------ */
@@ -864,23 +1049,26 @@
   async function load(fileName, buffer, env) {
     const ext = (fileName.split('.').pop() || '').toLowerCase();
     if (ext === 'docx') return loadDocx(buffer, env);
+    if (ext === 'odt') return loadOdt(buffer, env);
+    if (ext === 'idml') return loadIdml(buffer, env);
+    if (ext === 'xliff' || ext === 'xlf' || ext === 'sdlxliff' || ext === 'mqxliff' || ext === 'mxliff') return loadXliff(buffer, env);
     if (ext === 'txt' || ext === 'md' || ext === 'markdown') return loadText(new Uint8Array(buffer), ext !== 'txt');
-    throw new Error('Format non pris en charge : .' + ext + ' (formats acceptés : .docx, .txt, .md)');
+    throw new Error('Format non pris en charge : .' + ext + ' (formats acceptés : .docx, .odt, .idml, .xliff, .sdlxliff, .mqxliff, .txt, .md)');
   }
 
   function paragraphsOf(model) {
-    if (model.kind === 'docx') { const out = []; model.parts.forEach(pt => pt.paragraphs.forEach(p => out.push(p))); return out; }
+    if (model.parts) { const out = []; model.parts.forEach(pt => pt.paragraphs.forEach(p => out.push(p))); return out; }
     return model.paragraphs;
   }
 
   // base : texte courant du paragraphe (éventuellement modifié à la main) ; map : origine des caractères
   function makeInfo(model, paras, i, base, map) {
     const p = paras[i];
-    const info = { canSup: model.kind === 'docx', markdown: model.kind === 'md',
+    const info = { canSup: model.kind === 'docx' || model.kind === 'odt', markdown: model.kind === 'md',
       prevText: i > 0 ? (paras[i - 1].base != null ? paras[i - 1].base : paras[i - 1].text) : null,
       nextText: i + 1 < paras.length ? (paras[i + 1].base != null ? paras[i + 1].base : paras[i + 1].text) : null,
       isSup: () => false };
-    if (model.kind === 'docx') {
+    if (p.segs) {
       const owner = [];
       p.segs.forEach(s => { for (let k = 0; k < s.len; k++) owner.push(s); });
       const o = k => { const j = map ? map[k] : k; return j == null || j < 0 ? null : owner[j]; };
@@ -905,19 +1093,28 @@
   // bases : textes modifiés à la main (ou null) ; accepted : corrections retenues, relatives à la base
   async function save(model, accepted, env, bases) {
     const paras = paragraphsOf(model);
-    if (model.kind === 'docx') {
+    if (model.parts) {
       paras.forEach((p, i) => {
         const acc = accepted[i] || [];
         const base = bases && bases[i];
         if (base != null && base !== p.text) {
-          applyToSegments(p.segs, diff(p.text, base).edits);
-          p.segs = collectSegments(p.el);
+          applyToSegments(p.segs, diff(p.text, base).edits, p.supFn);
+          p.segs = p.recollect();
           const now = p.segs.map(s => s.text).join('');
-          if (now === base) { if (acc.length) applyToSegments(p.segs, acc); }
-          else applyToSegments(p.segs, diff(now, applyText(base, acc)).edits);
-        } else if (acc.length) applyToSegments(p.segs, acc);
+          if (now === base) { if (acc.length) applyToSegments(p.segs, acc, p.supFn); }
+          else applyToSegments(p.segs, diff(now, applyText(base, acc)).edits, p.supFn);
+        } else if (acc.length) applyToSegments(p.segs, acc, p.supFn);
       });
-      return saveDocx(model, env);
+      if (model.kind === 'docx') return saveDocx(model, env);
+      if (model.kind === 'odt') return saveZipXml(model, env, 'application/vnd.oasis.opendocument.text');
+      if (model.kind === 'idml') return saveZipXml(model, env, 'application/vnd.adobe.indesign-idml-package');
+      // XLIFF : fichier XML simple
+      const part = model.parts[0];
+      let xml = env.serialize(part.doc);
+      if (!/^<\?xml/.test(xml)) xml = (part.decl ? part.decl[0] : '<?xml version="1.0" encoding="UTF-8"?>') + '\n' + xml;
+      const bytes = new TextEncoder().encode(xml);
+      if (!model.bom) return bytes;
+      const r = new Uint8Array(bytes.length + 3); r.set([0xEF, 0xBB, 0xBF]); r.set(bytes, 3); return r;
     }
     const out = paras.map((p, i) => {
       const base = bases && bases[i] != null ? bases[i] : p.text;

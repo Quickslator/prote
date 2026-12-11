@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+ <file source-language="en" target-language="fr" datatype="plaintext" original="a.txt">
+  <body>
+   <trans-unit id="1"><source>Hello! "It's me"...</source><target>Bonjour! "C'est moi"...</target></trans-unit>
+   <trans-unit id="2"><source>Page <g id="1">32</g></source><target>Page <g id="1">32</g>, dit-il<x id="2"/>: oui!</target>
+    <alt-trans><target>Ne pas toucher!</target></alt-trans></trans-unit>
+  </body>
+ </file>
+</xliff>

@@ -167,12 +167,12 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
   <button class="btn" id="reportBtn" disabled>Rapport</button>
   <button class="btn" id="saveAsBtn" disabled title="Ctrl+Maj+S">Enregistrer sous…</button>
   <button class="btn primary" id="saveBtn" disabled title="Ctrl+S">Enregistrer</button>
-  <input type="file" id="fileInput" accept=".docx,.txt,.md" hidden>
+  <input type="file" id="fileInput" accept=".docx,.odt,.idml,.xliff,.xlf,.sdlxliff,.mqxliff,.txt,.md" hidden>
   <input type="file" id="presetInput" accept=".json" hidden>
 </header>
 <main>
   <section id="textPane">
-    <div id="drop"><b>Déposez un fichier ici</b>ou cliquez pour en choisir un (.docx, .txt, .md)</div>
+    <div id="drop"><b>Déposez un fichier ici</b>ou cliquez pour en choisir un<br><span class="note">Word (.docx) · LibreOffice (.odt) · InDesign (.idml) · XLIFF de traduction (.xliff, .sdlxliff, .mqxliff) · texte (.txt, .md)</span></div>
     <div id="page" style="display:none"></div>
     <div id="pop"></div>
   </section>
@@ -398,7 +398,8 @@ let file = null;   // { name, buffer, path?, handle? }
 let model = null, paras = [], typo = [], gl = [], sugg = [];
 const basename = p => String(p).split(/[\\/]/).pop();
 const busy = (on, msg) => { $('#busyMsg').textContent = msg || 'Analyse en cours…'; $('#busy').style.display = on ? 'flex' : 'none'; };
-const FILTERS = [{ name: 'Documents', extensions: ['docx', 'txt', 'md'] }];
+const EXTS = ["docx", "odt", "idml", "xliff", "xlf", "sdlxliff", "mqxliff", "txt", "md"];
+const FILTERS = [{ name: 'Documents (Word, LibreOffice, InDesign, XLIFF, texte)', extensions: EXTS }];
 
 async function pickOpen(){
   if (TAURI) {
@@ -407,7 +408,7 @@ async function pickOpen(){
     await openPath(typeof path === 'string' ? path : path.path);
   } else if (window.showOpenFilePicker) {
     try {
-      const [h] = await window.showOpenFilePicker({ types: [{ description: 'Documents', accept: { 'application/octet-stream': ['.docx', '.txt', '.md'] } }] });
+      const [h] = await window.showOpenFilePicker({ types: [{ description: 'Documents', accept: { 'application/octet-stream': EXTS.map(e => '.' + e) } }] });
       const f = await h.getFile();
       await openData({ name: f.name, buffer: await f.arrayBuffer(), handle: h });
     } catch (e) { if (e && e.name !== 'AbortError') $('#fileInput').click(); }
@@ -842,20 +843,28 @@ async function saveDoc(){
   busy(true, 'Enregistrement…');
   try {
     const bytes = await buildOutput();
+    let bakNote = '';
     if (file.path) {
-      if (S.backup && !backedUp.has(file.path)) { await TAURI.core.invoke('backup_file', { path: file.path }); backedUp.add(file.path); }
+      if (S.backup && !backedUp.has(file.path)) {
+        const ok = await TAURI.core.invoke('backup_file', { path: file.path }).catch(() => false);
+        bakNote = ok ? ' (copie de l’original : ' + basename(file.path) + '.bak)' : ' (la copie .bak n’a pas pu être créée)';
+        backedUp.add(file.path);
+      }
       await writePath(file.path, bytes);
     } else {
       const w = await file.handle.createWritable(); await w.write(bytes); await w.close();
     }
     busy(false);
     await reloadFrom(bytes, { name: file.name, path: file.path, handle: file.handle });
-    toast('Enregistré : ' + file.name + (file.path && S.backup ? ' (copie de l’original : ' + basename(file.path) + '.bak)' : ''));
-  } catch (err) { busy(false); alert('Erreur pendant l’enregistrement.\n\n' + (err.message || err)); }
+    toast('Enregistré : ' + file.name + bakNote);
+  } catch (err) {
+    busy(false);
+    if (confirm('L’enregistrement a échoué.\n\n' + (err.message || err) + '\n\nEnregistrer plutôt une copie ailleurs (Enregistrer sous) ?')) saveAsDoc(true);
+  }
 }
-async function saveAsDoc(){
+async function saveAsDoc(skipConfirm){
   if (!file) return;
-  if (!confirmPending()) return;
+  if (skipConfirm !== true && !confirmPending()) return;
   const i = file.name.lastIndexOf('.'), suggested = file.name.slice(0, i) + '_prote' + file.name.slice(i), ext = extOf(file.name).slice(1);
   try {
     if (TAURI) {

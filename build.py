@@ -1,6 +1,6 @@
 import pathlib, json, re
 root = pathlib.Path(__file__).parent
-VERSION = '0.5.0'
+VERSION = '0.6.0'
 html = (root/'src/index.html').read_text(encoding='utf-8')
 jszip = (root/'node_modules/jszip/dist/jszip.min.js').read_text(encoding='utf-8')
 engine = (root/'src/engine.js').read_text(encoding='utf-8')
