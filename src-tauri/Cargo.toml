@@ -1,6 +1,6 @@
 [package]
 name = "prote"
-version = "0.6.0"
+version = "0.7.0"
 description = "Prote — correcteur typographique, orthographique et grammatical hors ligne"
 authors = ["Laurent"]
 license = "GPL-3.0-or-later"
