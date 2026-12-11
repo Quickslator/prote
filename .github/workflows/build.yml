@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publier:
+        description: "Publier une nouvelle version (Release) avec les fichiers compilés ?"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -72,8 +77,26 @@ jobs:
           name: ${{ matrix.artifact }}
           path: livraison/*
 
-      - name: Publication (versions taguées)
-        if: startsWith(github.ref, 'refs/tags/')
+  publication:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') || inputs.publier
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: ver
+        run: echo "v=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          path: livraison
+          merge-multiple: true
+      - name: Publication
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: Prote ${{ steps.ver.outputs.v }}
+          body_path: NOTES.md
+          target_commitish: ${{ github.sha }}
           files: livraison/*

@@ -83,6 +83,7 @@ fn backup_file(path: String) -> Result<bool, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![read_file, write_file, backup_file])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Prote");

@@ -112,6 +112,22 @@ aside{width:420px;min-width:420px;background:var(--side);border-left:1px solid v
 .more{padding:3px 16px 6px 44px;font-size:12px;color:var(--muted)}
 .sideFoot{border-top:1px solid var(--line);padding:8px 16px;font-size:12px;color:var(--muted);line-height:1.8}
 .sw{display:inline-block;padding:0 5px;border-radius:3px;margin-right:2px}
+/* menu et fenêtres */
+.menuWrap{position:relative}
+#menu{position:absolute;right:0;top:40px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:6px;min-width:250px;display:none;z-index:45}
+#menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:6px;cursor:pointer;gap:10px}
+#menu button:hover{background:var(--hover)}
+#menu button:disabled{opacity:.4;cursor:default}
+#menu .kb{margin-left:auto;color:var(--muted);font-size:12px}
+#menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+.modal{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+.modal .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:22px 26px;width:480px;max-width:92vw;max-height:86vh;overflow:auto}
+.modal h3{margin:0 0 4px;font:600 26px/1.1 Georgia,serif}
+.modal h3 span{color:var(--red)}
+.modal p{margin:8px 0}
+.modal a{color:var(--blue);cursor:pointer}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.modal pre{white-space:pre-wrap;font:13px/1.5 "Segoe UI",sans-serif;background:var(--bg);border-radius:8px;padding:10px;max-height:220px;overflow:auto}
 /* bulle */
 #pop{position:absolute;z-index:20;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:12px 14px;width:360px;display:none;font-size:13px}
 #pop .cat{font-weight:700}
@@ -163,10 +179,24 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
   <button class="btn icon" id="themeBtn" title="Thème : automatique / clair / sombre"></button>
   <select class="top" id="presetTop" title="Préréglage"></select>
   <button class="btn" id="settingsBtn">Réglages</button>
+
   <button class="btn" id="openBtn" title="Ctrl+O">Ouvrir…</button>
-  <button class="btn" id="reportBtn" disabled>Rapport</button>
+
   <button class="btn" id="saveAsBtn" disabled title="Ctrl+Maj+S">Enregistrer sous…</button>
   <button class="btn primary" id="saveBtn" disabled title="Ctrl+S">Enregistrer</button>
+  <span class="menuWrap"><button class="btn icon" id="menuBtn" title="Menu" aria-label="Menu">☰</button>
+    <div id="menu">
+      <button data-m="open">Ouvrir…<span class="kb">Ctrl+O</span></button>
+      <button data-m="save" id="mSave" disabled>Enregistrer<span class="kb">Ctrl+S</span></button>
+      <button data-m="saveas" id="mSaveAs" disabled>Enregistrer sous…<span class="kb">Ctrl+Maj+S</span></button>
+      <button data-m="report" id="reportBtn" disabled>Exporter le rapport de correction</button>
+      <hr>
+      <button data-m="settings">Réglages et préréglages…</button>
+      <button data-m="theme">Changer de thème (auto / clair / sombre)</button>
+      <hr>
+      <button data-m="update">Vérifier les mises à jour</button>
+      <button data-m="about">À propos de Prote</button>
+    </div></span>
   <input type="file" id="fileInput" accept=".docx,.odt,.idml,.xliff,.xlf,.sdlxliff,.mqxliff,.txt,.md" hidden>
   <input type="file" id="presetInput" accept=".json" hidden>
 </header>
@@ -225,8 +255,24 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
     <p class="note" style="margin:0 0 5px">Mots que l’orthographe ne doit jamais signaler (noms de personnages, de lieux…), un par ligne. Commun à tous les préréglages.</p>
     <textarea id="userDict" spellcheck="false"></textarea>
   </div>
-  <p class="note">Prote %VERSION% — logiciel libre sous licence GPL 3.<br>
+  <p class="note">Prote %VERSION% — Laurent Laget — logiciel libre sous licence GPL 3.<br>
     Orthographe et grammaire : Grammalecte <span id="glVer">2.3</span> © Olivier R., GPL 3, projet repris par Algoo (grammalecte.net).</p>
+</div></div>
+<div class="modal" id="aboutModal"><div class="card">
+  <h3>Pr<span>o</span>te</h3>
+  <div class="note">Version %VERSION%</div>
+  <p>Correcteur typographique, orthographique et grammatical pour le français, entièrement hors ligne.</p>
+  <p><b>Auteur :</b> Laurent Laget — <a data-link="mailto:laurent.laget@proton.me">laurent.laget@proton.me</a></p>
+  <p><b>Licence :</b> GPL 3 (logiciel libre). Code source : <a data-link="https://github.com/Comtegal/prote">github.com/Comtegal/prote</a></p>
+  <p class="note">Orthographe et grammaire : Grammalecte <span class="glVerTxt">2.3</span> © Olivier R., GPL 3, projet repris par Algoo — <a data-link="https://grammalecte.net">grammalecte.net</a>.<br>
+  Lecture des fichiers Office : JSZip (MIT). Application de bureau : Tauri (MIT / Apache 2.0).</p>
+  <div class="row"><button class="btn" data-close>Fermer</button></div>
+</div></div>
+<div class="modal" id="updModal"><div class="card">
+  <h3 id="updTitle">Mises à jour</h3>
+  <div id="updBody"></div>
+  <label class="tog" style="margin-top:12px"><input type="checkbox" id="updAuto"> Vérifier automatiquement au démarrage (une fois par jour)</label>
+  <div class="row"><button class="btn primary" id="updGo" style="display:none">Télécharger la nouvelle version</button><button class="btn" data-close>Fermer</button></div>
 </div></div>
 <div id="toast"><span id="toastMsg"></span><button id="toastUndo">Annuler</button></div>
 <div id="busy"><span id="busyMsg">Analyse en cours…</span></div>
@@ -441,7 +487,7 @@ async function openData(f, keep){
     analyzeTypo(false, keep);
     mergeAll(keep);
     $('#drop').style.display = 'none'; $('#page').style.display = 'block';
-    ['#saveBtn', '#saveAsBtn', '#reportBtn', '#sureBtn', '#allBtn', '#resetBtn'].forEach(s => $(s).disabled = false);
+    ['#saveBtn', '#saveAsBtn', '#reportBtn', '#mSave', '#mSaveAs', '#sureBtn', '#allBtn', '#resetBtn'].forEach(s => $(s).disabled = false);
     $('#fname').textContent = file.name + (file.path ? '' : ''); $('#fname').title = file.path || file.name;
     document.title = file.name + ' — Prote';
     if (TAURI) { try { TAURI.window.getCurrentWindow().setTitle(file.name + ' — Prote ' + '%VERSION%'); } catch (e) {} }
@@ -529,7 +575,7 @@ let sideTimer = null;
 function glOnMessage(ev){
   const m = ev.data;
   if (m.cmd === 'ready') {
-    glReady = true; glLabels = m.labels || {}; if (m.version) $('#glVer').textContent = m.version;
+    glReady = true; glLabels = m.labels || {}; if (m.version) { $('#glVer').textContent = m.version; document.querySelectorAll('.glVerTxt').forEach(x => x.textContent = m.version); }
     if (glPendingItems) { glWorker.postMessage({ cmd: 'check', replace: true, items: glPendingItems }); glPendingItems = null; }
     glShowStatus(); return;
   }
@@ -904,6 +950,67 @@ $('#reportBtn').onclick = () => {
   }));
   downloadBlob(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }), file.name.slice(0, file.name.lastIndexOf('.')) + '_rapport.txt');
 };
+
+
+/* ================= Menu, à propos, mises à jour ================= */
+const VERSION = '%VERSION%';
+const REPO = 'Comtegal/prote';
+function openLink(url){
+  if (TAURI && TAURI.opener) TAURI.opener.openUrl(url).catch(() => {});
+  else window.open(url, '_blank', 'noopener');
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-link]'); if (a) { e.preventDefault(); openLink(a.dataset.link); } });
+const menu = $('#menu');
+$('#menuBtn').onclick = e => { e.stopPropagation(); menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; };
+document.addEventListener('click', e => { if (!e.target.closest('.menuWrap')) menu.style.display = 'none'; });
+menu.addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;
+  menu.style.display = 'none';
+  ({ open: pickOpen, save: saveDoc, saveas: saveAsDoc, report: () => {},
+     settings: () => { $('#drawer').style.display = 'block'; }, theme: () => $('#themeBtn').click(),
+     update: () => checkUpdates(true), about: () => showModal('#aboutModal') })[b.dataset.m]();
+});
+function showModal(id){ $(id).style.display = 'flex'; }
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.style.display = 'none'; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); });
+
+const verParts = v => String(v).replace(/^v/i, '').split(/[.-]/).map(x => parseInt(x, 10) || 0);
+function newer(a, b){ const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
+if (store.autoUpdate === undefined) { store.autoUpdate = true; persist(); }
+$('#updAuto').checked = !!store.autoUpdate;
+$('#updAuto').onchange = e => { store.autoUpdate = e.target.checked; persist(); };
+let updUrl = null;
+$('#updGo').onclick = () => { if (updUrl) openLink(updUrl); };
+async function checkUpdates(manual){
+  if (manual) {
+    $('#updTitle').textContent = 'Mises à jour'; $('#updBody').innerHTML = '<p>Recherche d’une nouvelle version…</p>'; $('#updGo').style.display = 'none';
+    showModal('#updModal');
+  }
+  try {
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+    try { localStorage.setItem('prote.lastUpdateCheck', String(Date.now())); } catch (e) {}
+    if (r.status === 404) { if (manual) $('#updBody').innerHTML = '<p>Aucune version n’a encore été publiée. Vous utilisez la version ' + VERSION + '.</p>'; return; }
+    if (!r.ok) throw new Error('réponse ' + r.status);
+    const rel = await r.json();
+    const latest = (rel.tag_name || '').replace(/^v/i, '');
+    if (newer(latest, VERSION)) {
+      updUrl = rel.html_url;
+      $('#updTitle').textContent = 'Prote ' + latest + ' est disponible';
+      $('#updBody').innerHTML = '<p>Vous utilisez la version ' + VERSION + '.</p>' + (rel.body ? '<pre>' + esc(rel.body) + '</pre>' : '');
+      $('#updGo').style.display = '';
+      showModal('#updModal');
+    } else if (manual) {
+      $('#updBody').innerHTML = '<p>Prote est à jour : vous utilisez la dernière version (' + VERSION + ').</p>';
+    }
+  } catch (e) {
+    if (manual) $('#updBody').innerHTML = '<p>Impossible de vérifier pour l’instant (pas de connexion Internet ?).</p><p class="note">' + esc(e.message || String(e)) + '</p>';
+  }
+}
+(function autoCheck(){
+  if (!store.autoUpdate) return;
+  let last = 0; try { last = +localStorage.getItem('prote.lastUpdateCheck') || 0; } catch (e) {}
+  if (Date.now() - last > 20 * 3600 * 1000) setTimeout(() => checkUpdates(false), 4000);
+})();
 
 renderPresets(); renderSettings();
 setTimeout(glStart, 50);
