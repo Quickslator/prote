@@ -7,7 +7,8 @@ VERSION NAVIGATEUR : ouvrir dist/index.html dans Edge, Chrome ou Firefox.
 UTILISATION
 - Ouvrir (Ctrl+O) ou glisser un document dans la fenêtre : Word (.docx), LibreOffice (.odt),
   InDesign (.idml), XLIFF de traduction, texte (.txt, .md).
-- En haut : ¶ montre les espaces insécables et fines, le bouton suivant change le thème,
+- En haut : ¶ montre les espaces insécables et fines, le bouton suivant choisit le thème
+  (automatique, clair, sombre, et page blanche en mode sombre),
   puis le préréglage et ses réglages (roue dentée), Ouvrir, Enregistrer (la petite flèche
   donne « Enregistrer sous » et le rapport de correction) et le menu ☰.
   Survoler un bouton affiche son rôle et son raccourci clavier.
@@ -25,6 +26,8 @@ UTILISATION
 - Enregistrer (Ctrl+S) : écrase le fichier ouvert (version installée : copie .bak de l'original
   avant le premier enregistrement). Enregistrer sous (Ctrl+Maj+S) : crée une copie.
 - Barre du bas : mots, signes, feuillets de 1 500 signes ; bouton « ? » pour la légende et l'aide.
+- Fermer le document sans quitter Prote : menu ☰ ou Ctrl+W. Les documents récents sont proposés
+  sur l'écran d'accueil et dans le menu ☰.
 - Un « • » dans le titre de la fenêtre signale des corrections non enregistrées : Prote le demande
   avant de fermer ou d'ouvrir un autre fichier.
 

@@ -26,6 +26,18 @@ html[data-theme=dark]{
   --green:#5fd08d; --green-soft:#1b3a28; --grey:#8a8680; --grey-soft:#2c2d31; --edit:#6ea4f5;
   --nb:#60a5fa; --th:#c084fc;
 }}
+/* mode sombre avec page blanche (comme Word) : seule la page garde les couleurs claires */
+html.whitepage[data-theme=dark] #page{--paper:#fff; --ink:#22201c; --muted:#77706a; --line:#e2ddd4; --hover:#f1eee8; --btn:#fff;
+  --red:#b3261e; --orange:#d9730d; --orange-soft:#fdf0e1; --purple:#8a4fc4; --purple-soft:#f3ebfb;
+  --blue:#2f6fd0; --blue-soft:#e6effc; --spell:#d1242f; --spell-soft:#fde8e8;
+  --green:#1f7a43; --green-soft:#dcf1e3; --grey:#8d8780; --grey-soft:#efede9; --edit:#2f5fb3;
+  --nb:#2563eb; --th:#9333ea; color:var(--ink); color-scheme:light;}
+@media (prefers-color-scheme: dark){ html.whitepage[data-theme=auto] #page{--paper:#fff; --ink:#22201c; --muted:#77706a; --line:#e2ddd4; --hover:#f1eee8; --btn:#fff;
+  --red:#b3261e; --orange:#d9730d; --orange-soft:#fdf0e1; --purple:#8a4fc4; --purple-soft:#f3ebfb;
+  --blue:#2f6fd0; --blue-soft:#e6effc; --spell:#d1242f; --spell-soft:#fde8e8;
+  --green:#1f7a43; --green-soft:#dcf1e3; --grey:#8d8780; --grey-soft:#efede9; --edit:#2f5fb3;
+  --nb:#2563eb; --th:#9333ea; color:var(--ink); color-scheme:light;}}
+html.whitepage[data-theme=dark] #page{border-color:transparent}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -217,6 +229,18 @@ aside{width:var(--sidew,420px);min-width:300px;background:var(--side);border-lef
 #drop{max-width:620px;margin:80px auto;border:2px dashed var(--line);border-radius:14px;padding:60px 20px;text-align:center;color:var(--muted);background:var(--paper);cursor:pointer}
 #drop.over{border-color:var(--red);color:var(--ink)}
 #drop b{color:var(--ink);font-size:18px;display:block;margin-bottom:6px}
+#recentBox{max-width:620px;margin:-56px auto 60px;display:none}
+#recentBox h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+#recentBox .ri{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer}
+#recentBox .ri:hover{background:var(--hover)}
+#recentBox .ri .nm{font-weight:600}
+#recentBox .ri .pa{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;direction:rtl;text-align:left}
+#recentBox .ri .x{border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:5px;visibility:hidden}
+#recentBox .ri:hover .x{visibility:visible}
+#recentBox .ri .x:hover{background:var(--line);color:var(--ink)}
+#menu .rh{padding:4px 10px 2px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+#menu button.rf{font-size:13px}
+#menu button.rf span.d{color:var(--muted);font-size:11px;margin-left:auto;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#22201c;color:#fff;padding:10px 14px 10px 18px;border-radius:10px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:all .2s;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
 #toast button{background:transparent;border:1px solid #777;color:#fff;border-radius:6px;padding:3px 10px;cursor:pointer}
@@ -258,9 +282,11 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
   <span class="menuWrap"><button class="btn icon" id="menuBtn" data-ico="menu" aria-label="Menu" data-tip="Menu"></button>
     <div id="menu">
       <button data-m="open">Ouvrir…<span class="kb">Ctrl+O</span></button>
+      <div id="mRecent"></div>
       <button data-m="save" id="mSave" disabled>Enregistrer<span class="kb">Ctrl+S</span></button>
       <button data-m="saveas" id="mSaveAs" disabled>Enregistrer sous…<span class="kb">Ctrl+Maj+S</span></button>
       <button data-m="report" id="reportBtn" disabled>Exporter le rapport de correction</button>
+      <button data-m="close" id="mClose" disabled>Fermer le document<span class="kb">Ctrl+W</span></button>
       <hr>
       <button data-m="find" id="mFind" disabled>Rechercher<span class="kb">Ctrl+F</span></button>
       <button data-m="replace" id="mReplace" disabled>Rechercher et remplacer<span class="kb">Ctrl+H</span></button>
@@ -273,7 +299,7 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
       <button data-m="zoom0">Taille normale du texte<span class="kb">Ctrl+0</span></button>
       <hr>
       <button data-m="settings">Réglages et préréglages…</button>
-      <button data-m="theme">Changer de thème (auto / clair / sombre)</button>
+      <button data-m="theme">Thème et page blanche…</button>
       <hr>
       <button data-m="help">Légende et aide</button>
       <button data-m="update">Vérifier les mises à jour</button>
@@ -305,6 +331,7 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
       </div>
     </div>
     <div id="drop"><b>Déposez un fichier ici</b>ou cliquez pour en choisir un<br><span class="note">Word (.docx) · LibreOffice (.odt) · InDesign (.idml) · XLIFF de traduction (.xliff, .sdlxliff, .mqxliff) · texte (.txt, .md)</span></div>
+    <div id="recentBox"></div>
     <div id="page" style="display:none"></div>
     <div id="pop"></div>
   </section>
@@ -397,7 +424,7 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
   </ul>
   <h4>Raccourcis</h4>
   <ul>
-    <li><kbd>Ctrl+O</kbd> ouvrir · <kbd>Ctrl+S</kbd> enregistrer · <kbd>Ctrl+Maj+S</kbd> enregistrer sous</li>
+    <li><kbd>Ctrl+O</kbd> ouvrir · <kbd>Ctrl+S</kbd> enregistrer · <kbd>Ctrl+Maj+S</kbd> enregistrer sous · <kbd>Ctrl+W</kbd> fermer le document</li>
     <li><kbd>Ctrl+F</kbd> rechercher · <kbd>Ctrl+H</kbd> rechercher et remplacer · <kbd>F3</kbd> occurrence suivante</li>
     <li><kbd>Ctrl+Z</kbd> annuler · <kbd>Ctrl+Y</kbd> rétablir</li>
     <li><kbd>Ctrl</kbd> + molette, <kbd>Ctrl+ +</kbd>, <kbd>Ctrl+ −</kbd>, <kbd>Ctrl+0</kbd> : taille du texte</li>
@@ -483,8 +510,23 @@ const promptBox = (msg, def, title) => ask({ title: title || 'Prote', msg, input
 /* ================= Thème ================= */
 const THEMES = ['auto', 'light', 'dark'], THEME_ICON = { auto: 'sun-moon', light: 'sun', dark: 'moon' }, THEME_LABEL = { auto: 'automatique', light: 'clair', dark: 'sombre' };
 let theme = 'auto'; try { theme = localStorage.getItem('prote.theme') || 'auto'; } catch (e) {}
-function applyTheme(){ document.documentElement.dataset.theme = theme; $('#themeBtn').innerHTML = ico(THEME_ICON[theme]); $('#themeBtn').dataset.tip = 'Thème ' + THEME_LABEL[theme] + ' (cliquer pour passer en ' + THEME_LABEL[THEMES[(THEMES.indexOf(theme) + 1) % 3]] + ')'; }
-$('#themeBtn').onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; try { localStorage.setItem('prote.theme', theme); } catch (e) {} applyTheme(); toast('Thème ' + THEME_LABEL[theme]); };
+let whitePage = false; try { whitePage = localStorage.getItem('prote.whitepage') === '1'; } catch (e) {}
+function applyTheme(){
+  document.documentElement.dataset.theme = theme; document.documentElement.classList.toggle('whitepage', whitePage);
+  $('#themeBtn').innerHTML = ico(THEME_ICON[theme]);
+  $('#themeBtn').dataset.tip = 'Thème ' + THEME_LABEL[theme] + (whitePage && theme !== 'light' ? ', page blanche en mode sombre' : '') + ' (cliquer pour changer)';
+}
+function setTheme(t, wp){
+  theme = t; whitePage = wp;
+  try { localStorage.setItem('prote.theme', theme); localStorage.setItem('prote.whitepage', whitePage ? '1' : ''); } catch (e) {}
+  applyTheme();
+}
+function themeMenu(){
+  const mark = on => on ? '✓  ' : '     ';
+  dropMenu($('#themeBtn'), [{ head: 'Thème' }].concat(THEMES.map(t => ({ label: mark(t === theme) + THEME_LABEL[t].charAt(0).toUpperCase() + THEME_LABEL[t].slice(1) + (t === 'auto' ? ' (comme Windows)' : ''), fn: () => setTheme(t, whitePage) })),
+    ['-', { label: (whitePage ? '☑  ' : '☐  ') + 'Page blanche en mode sombre', fn: () => setTheme(theme, !whitePage) }]));
+}
+$('#themeBtn').onclick = e => { e.stopPropagation(); themeMenu(); };
 applyTheme();
 
 /* ================= Préréglages ================= */
@@ -739,7 +781,7 @@ async function openPath(path){
   try {
     const buf = await TAURI.core.invoke('read_file', { path });
     await openData({ name: basename(path), buffer: buf instanceof ArrayBuffer ? buf : new Uint8Array(buf).buffer, path }, null, true);
-  } catch (e) { busy(false); alertBox('Impossible d’ouvrir ce fichier.\n\n' + e, 'Ouverture impossible'); }
+  } catch (e) { busy(false); forgetRecent(path); alertBox('Impossible d’ouvrir ce fichier.\n\n' + e, 'Ouverture impossible'); }
 }
 $('#openBtn').onclick = pickOpen;
 $('#drop').onclick = pickOpen;
@@ -753,6 +795,39 @@ if (TAURI && TAURI.event) {
 }
 
 const needsSave = () => !!file && (docDirty || !!activeEdit);
+const DOC_BTNS = ['#saveBtn', '#saveMore', '#reportBtn', '#mSave', '#mSaveAs', '#mClose', '#sureBtn', '#sureMore', '#mFind', '#mReplace'];
+/* fichiers récents (application installée : on retrouve le fichier par son chemin) */
+let recent = []; try { recent = JSON.parse(localStorage.getItem('prote.recent') || '[]').filter(x => x && x.path); } catch (e) {}
+const saveRecent = () => { try { localStorage.setItem('prote.recent', JSON.stringify(recent)); } catch (e) {} renderRecent(); };
+function addRecent(path){ recent = [{ path }].concat(recent.filter(x => x.path !== path)).slice(0, 10); saveRecent(); }
+function forgetRecent(path){ const n = recent.length; recent = recent.filter(x => x.path !== path); if (recent.length !== n) saveRecent(); }
+const dirOf = p => p.slice(0, p.length - basename(p).length).replace(/[\\/]$/, '');
+function renderRecent(){
+  const can = !!TAURI && recent.length;
+  $('#mRecent').innerHTML = can ? '<div class="rh">Récents</div>' + recent.slice(0, 6).map((x, k) =>
+    '<button class="rf" data-rp="' + k + '" title="' + esc(x.path) + '">' + esc(basename(x.path)) + '<span class="d">' + esc(dirOf(x.path)) + '</span></button>').join('') + '<hr>' : '';
+  $('#recentBox').innerHTML = can ? '<h4>Documents récents</h4>' + recent.slice(0, 8).map((x, k) =>
+    '<div class="ri" data-rp="' + k + '" title="' + esc(x.path) + '"><span class="nm">' + esc(basename(x.path)) + '</span><span class="pa">' + esc(dirOf(x.path)) + '</span>' +
+    '<button class="x" data-rx="' + k + '" data-tip="Retirer de la liste">' + ico('x') + '</button></div>').join('') : '';
+  $('#recentBox').style.display = can && !file ? 'block' : 'none';
+}
+$('#recentBox').addEventListener('click', e => {
+  const x = e.target.closest('[data-rx]'); if (x) { e.stopPropagation(); forgetRecent(recent[+x.dataset.rx].path); return; }
+  const r = e.target.closest('[data-rp]'); if (r) openPath(recent[+r.dataset.rp].path);
+});
+$('#mRecent').addEventListener('click', e => { const r = e.target.closest('[data-rp]'); if (!r) return; e.stopPropagation(); $('#menu').style.display = 'none'; openPath(recent[+r.dataset.rp].path); });
+/* fermer le document sans quitter Prote */
+async function closeDoc(){
+  if (!file) return;
+  if (!(await guardUnsaved('Fermer « ' + file.name + ' »'))) return;
+  closeFind(); hidePop(); hideCtx();
+  glJob++;   // les résultats de Grammalecte encore en route seront ignorés
+  file = null; model = null; paras = []; typo = []; gl = []; sugg = []; docDirty = false; clearHistory(); chk.clear(); sel = null; filter = null;
+  $('#page').innerHTML = ''; $('#page').style.display = 'none'; $('#drop').style.display = '';
+  DOC_BTNS.forEach(s => $(s).disabled = true);
+  $('#counts').innerHTML = '<span class="chip info">Aucun fichier</span>'; ['#prog', '#cats', '#stats', '#navPos'].forEach(s => { $(s).innerHTML = ''; });
+  lastTitle = null; syncUnsaved(); glShowStatus(); renderRecent();
+}
 // question « Enregistrer / Ne pas enregistrer / Annuler » ; renvoie vrai si on peut continuer
 async function guardUnsaved(title){
   commitEdit();
@@ -773,8 +848,9 @@ async function openData(f, keep, guarded){
     typo = paras.map(() => []); gl = paras.map(() => []);
     analyzeTypo(false, keep);
     mergeAll(keep);
-    $('#drop').style.display = 'none'; $('#page').style.display = 'block';
-    ['#saveBtn', '#saveMore', '#reportBtn', '#mSave', '#mSaveAs', '#sureBtn', '#sureMore', '#mFind', '#mReplace'].forEach(s => $(s).disabled = false);
+    $('#drop').style.display = 'none'; $('#recentBox').style.display = 'none'; $('#page').style.display = 'block';
+    if (f.path) addRecent(f.path);
+    DOC_BTNS.forEach(s => $(s).disabled = false);
     lastTitle = null; syncUnsaved();
     renderAll(); if (!keep) $('#textPane').scrollTop = 0;
     glCheckAll(keep);
@@ -1274,6 +1350,7 @@ document.addEventListener('keydown', ev => {
   const inField = !!ev.target.closest('textarea,input,select');
   if (mod && k === 's') { ev.preventDefault(); if (file) (ev.shiftKey ? saveAsDoc() : saveDoc()); return; }
   if (mod && k === 'o') { ev.preventDefault(); pickOpen(); return; }
+  if (mod && k === 'w' && !ev.shiftKey) { ev.preventDefault(); closeDoc(); return; }
   if (mod && !ev.altKey && (k === 'f' || k === 'h')) { ev.preventDefault(); if (file) openFind(k === 'h'); return; }
   if (ev.key === 'F3') { ev.preventDefault(); if (file) { if (!findOn()) openFind(false); else findGo(ev.shiftKey ? -1 : 1); } return; }
   // annuler / rétablir (dans une zone de saisie, on garde ceux du navigateur)
@@ -1482,7 +1559,7 @@ menu.addEventListener('click', e => {
   ({ open: pickOpen, save: () => saveDoc(), saveas: () => saveAsDoc(), report: () => {}, undo: doUndo, redo: doRedo,
      find: () => openFind(false), replace: () => openFind(true),
      zoomin: () => zoomBy(0.1), zoomout: () => zoomBy(-0.1), zoom0: () => setZoom(1, true),
-     settings: () => { $('#drawer').style.display = 'block'; }, theme: () => $('#themeBtn').click(),
+     settings: () => { $('#drawer').style.display = 'block'; }, theme: themeMenu, close: closeDoc,
      help: () => showModal('#helpModal'), update: () => checkUpdates(true), about: () => showModal('#aboutModal') })[b.dataset.m]();
 });
 function showModal(id){ hideTip(); $(id).style.display = 'flex'; }
@@ -1770,7 +1847,7 @@ $('#fSpec').onclick = e => {
       field.focus(); field.setSelectionRange(a + 2, a + 2); field.dispatchEvent(new Event('input')); } }))));
 };
 
-renderPresets(); renderSettings();
+renderPresets(); renderSettings(); renderRecent();
 setTimeout(glStart, 50);
 })();
 </script>
