@@ -238,9 +238,18 @@ aside{width:var(--sidew,420px);min-width:300px;background:var(--side);border-lef
 #recentBox .ri .x{border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:5px;visibility:hidden}
 #recentBox .ri:hover .x{visibility:visible}
 #recentBox .ri .x:hover{background:var(--line);color:var(--ink)}
-#menu .rh{padding:4px 10px 2px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
-#menu button.rf{font-size:13px}
-#menu button.rf span.d{color:var(--muted);font-size:11px;margin-left:auto;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl}
+/* sous-menu « Documents récents » (s'ouvre à gauche, le menu étant au bord droit) */
+#menu .sub{position:relative}
+#menu .sub>button{align-items:center}
+#menu .sub>button .ico{width:16px;height:16px;color:var(--muted)}
+#menu .sub>button .arr{margin-left:auto;font-size:18px;line-height:1;color:var(--muted)}
+#menu .sub.open>button,#menu .sub:hover>button:not(:disabled){background:var(--hover)}
+#menu .subMenu{position:absolute;right:100%;top:-7px;display:none;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:6px;width:340px;margin-right:2px}
+#menu .subMenu::after{content:"";position:absolute;top:0;bottom:0;right:-8px;width:8px}
+#menu .sub:hover>.subMenu,#menu .sub.open>.subMenu{display:block}
+#menu button.rf{flex-direction:column;gap:0;font-size:13px}
+#menu button.rf span.d{color:var(--muted);font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+#menu .subMenu .clr{font-size:12px;color:var(--muted)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#22201c;color:#fff;padding:10px 14px 10px 18px;border-radius:10px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:all .2s;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
 #toast button{background:transparent;border:1px solid #777;color:#fff;border-radius:6px;padding:3px 10px;cursor:pointer}
@@ -804,8 +813,11 @@ function forgetRecent(path){ const n = recent.length; recent = recent.filter(x =
 const dirOf = p => p.slice(0, p.length - basename(p).length).replace(/[\\/]$/, '');
 function renderRecent(){
   const can = !!TAURI && recent.length;
-  $('#mRecent').innerHTML = can ? '<div class="rh">Récents</div>' + recent.slice(0, 6).map((x, k) =>
-    '<button class="rf" data-rp="' + k + '" title="' + esc(x.path) + '">' + esc(basename(x.path)) + '<span class="d">' + esc(dirOf(x.path)) + '</span></button>').join('') + '<hr>' : '';
+  // menu ☰ : une seule ligne « Documents récents › » qui ouvre un sous-menu
+  $('#mRecent').innerHTML = !TAURI ? '' : '<div class="sub"><button class="subBtn"' + (recent.length ? '' : ' disabled') + '>' + ico('history') + 'Documents récents<span class="arr">›</span></button>' +
+    (recent.length ? '<div class="subMenu">' + recent.map((x, k) =>
+      '<button class="rf" data-rp="' + k + '" title="' + esc(x.path) + '"><span>' + esc(basename(x.path)) + '</span><span class="d">' + esc(dirOf(x.path)) + '</span></button>').join('') +
+      '<hr><button class="clr" data-rclear>Effacer la liste</button></div>' : '') + '</div>';
   $('#recentBox').innerHTML = can ? '<h4>Documents récents</h4>' + recent.slice(0, 8).map((x, k) =>
     '<div class="ri" data-rp="' + k + '" title="' + esc(x.path) + '"><span class="nm">' + esc(basename(x.path)) + '</span><span class="pa">' + esc(dirOf(x.path)) + '</span>' +
     '<button class="x" data-rx="' + k + '" data-tip="Retirer de la liste">' + ico('x') + '</button></div>').join('') : '';
@@ -815,7 +827,13 @@ $('#recentBox').addEventListener('click', e => {
   const x = e.target.closest('[data-rx]'); if (x) { e.stopPropagation(); forgetRecent(recent[+x.dataset.rx].path); return; }
   const r = e.target.closest('[data-rp]'); if (r) openPath(recent[+r.dataset.rp].path);
 });
-$('#mRecent').addEventListener('click', e => { const r = e.target.closest('[data-rp]'); if (!r) return; e.stopPropagation(); $('#menu').style.display = 'none'; openPath(recent[+r.dataset.rp].path); });
+$('#mRecent').addEventListener('click', e => {
+  e.stopPropagation();
+  if (e.target.closest('.subBtn')) { e.target.closest('.sub').classList.toggle('open'); return; }
+  if (e.target.closest('[data-rclear]')) { $('#menu').style.display = 'none'; recent = []; saveRecent(); return; }
+  const r = e.target.closest('[data-rp]'); if (!r) return;
+  $('#menu').style.display = 'none'; openPath(recent[+r.dataset.rp].path);
+});
 /* fermer le document sans quitter Prote */
 async function closeDoc(){
   if (!file) return;
@@ -826,7 +844,7 @@ async function closeDoc(){
   $('#page').innerHTML = ''; $('#page').style.display = 'none'; $('#drop').style.display = '';
   DOC_BTNS.forEach(s => $(s).disabled = true);
   $('#counts').innerHTML = '<span class="chip info">Aucun fichier</span>'; ['#prog', '#cats', '#stats', '#navPos'].forEach(s => { $(s).innerHTML = ''; });
-  lastTitle = null; syncUnsaved(); glShowStatus(); renderRecent();
+  lastTitle = null; syncUnsaved(); glShowStatus(); renderRecent(); toast('Document fermé');
 }
 // question « Enregistrer / Ne pas enregistrer / Annuler » ; renvoie vrai si on peut continuer
 async function guardUnsaved(title){
@@ -1551,7 +1569,7 @@ function openLink(url){
 }
 document.addEventListener('click', e => { const a = e.target.closest('[data-link]'); if (a) { e.preventDefault(); openLink(a.dataset.link); } });
 const menu = $('#menu');
-$('#menuBtn').onclick = e => { e.stopPropagation(); menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; };
+$('#menuBtn').onclick = e => { e.stopPropagation(); menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; menu.querySelectorAll('.sub.open').forEach(x => x.classList.remove('open')); };
 document.addEventListener('click', e => { if (!e.target.closest('.menuWrap')) menu.style.display = 'none'; });
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;

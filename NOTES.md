@@ -16,7 +16,7 @@ Nouveautés
 - Rechercher (Ctrl+F) et Rechercher-remplacer (Ctrl+H) : respect de la casse, mot entier, Remplacer, Tout remplacer (annulable avec Ctrl+Z), et caractères spéciaux à la manière de Word : ^s insécable, ^f fine, ^w n’importe quelle espace, ^t tabulation, ^+ cadratin, ^= demi-cadratin, ^# chiffre, ^$ lettre, ^& texte trouvé.
 - Alerte avant de fermer Prote ou d’ouvrir un autre fichier : Enregistrer, Ne pas enregistrer ou Annuler.
 - Fermer le document sans quitter Prote (menu ☰ ou Ctrl+W).
-- Documents récents : sur l’écran d’accueil et dans le menu ☰ (version installée).
+- Documents récents : sur l’écran d’accueil, et dans le sous-menu « Documents récents › » du menu ☰ (version installée).
 - Mode sombre avec page blanche, comme dans Word : bouton de thème, case « Page blanche en mode sombre ».
 - Annuler et rétablir : Ctrl+Z et Ctrl+Y (ou Ctrl+Maj+Z), aussi dans le menu ☰.
 - Volet des corrections : clic droit pour accepter, refuser ou remettre à traiter ; sélection de plusieurs lignes par clic-glisser, Ctrl+clic ou Maj+clic ; boutons ✓ et ✗ sur chaque ligne ; clic droit sur une catégorie pour la traiter en entier.

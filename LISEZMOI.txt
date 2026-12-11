@@ -27,7 +27,7 @@ UTILISATION
   avant le premier enregistrement). Enregistrer sous (Ctrl+Maj+S) : crée une copie.
 - Barre du bas : mots, signes, feuillets de 1 500 signes ; bouton « ? » pour la légende et l'aide.
 - Fermer le document sans quitter Prote : menu ☰ ou Ctrl+W. Les documents récents sont proposés
-  sur l'écran d'accueil et dans le menu ☰.
+  sur l'écran d'accueil et dans le sous-menu « Documents récents › » du menu ☰.
 - Un « • » dans le titre de la fenêtre signale des corrections non enregistrées : Prote le demande
   avant de fermer ou d'ouvrir un autre fichier.
 

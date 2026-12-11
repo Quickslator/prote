@@ -46,8 +46,11 @@ const root = path.resolve(__dirname, '..');
   assert(await ev(`document.querySelector('#saveBtn').disabled`));
   console.log('après fermeture :', (await pg.innerText('#recentBox')).replace(/\n/g, ' | '), '— volet :', await pg.innerText('#counts'));
   // récents dans le menu ☰ ; ouvrir depuis le menu
-  await pg.click('#menuBtn'); console.log('menu :', (await pg.innerText('#mRecent')).replace(/\n/g, ' | '));
-  await pg.click('#mRecent [data-rp="0"]'); await pg.waitForSelector('#pp0'); await pg.waitForTimeout(500);
+  await pg.click('#menuBtn'); assert(!(await pg.isVisible('#mRecent .subMenu')), 'sous-menu ouvert d’emblée');
+  await pg.hover('#mRecent .subBtn'); await pg.waitForTimeout(150); assert(await pg.isVisible('#mRecent .subMenu'));
+  console.log('sous-menu :', (await pg.innerText('#mRecent .subMenu')).replace(/\n/g, ' | '));
+  await pg.screenshot({ path: '/tmp/shots/10-submenu.png' });
+  await pg.hover('#mRecent [data-rp="0"]'); await pg.click('#mRecent [data-rp="0"]'); await pg.waitForSelector('#pp0'); await pg.waitForTimeout(500);
   assert.strictEqual(await pg.title(), 'sample9.txt — Prote 0.7.0');
   // fermeture de la fenêtre demandée par Rust
   await pg.dblclick('#pp0'); await pg.fill('#pp0 textarea', 'X'); await pg.click('#stats'); await pg.waitForTimeout(500);
