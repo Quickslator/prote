@@ -1,5 +1,5 @@
 const P = require('../src/engine.js');
-const R = P.BUILTIN_PRESETS['Roman (Imprimerie nationale)'], B = P.BUILTIN_PRESETS['BD'];
+const R = P.BUILTIN_PRESETS['Roman'], B = P.BUILTIN_PRESETS['BD'];
 const vis = s => s.replace(/ /g,'⍽').replace(/ /g,'‿');
 function run(t,S,info){ const e=P.analyzeParagraph(t,S,Object.assign({canSup:false,isSup:()=>false},info||{})); return {out:P.applyText(t,e.filter(x=>!x.doubt)),e}; }
 const cases=[

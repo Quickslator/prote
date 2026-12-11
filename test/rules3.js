@@ -1,6 +1,6 @@
 // Règles ajoutées en 0.7 : node test/rules3.js
 const P = require('../src/engine.js'), assert = require('assert');
-const R = P.BUILTIN_PRESETS['Roman (Imprimerie nationale)'];
+const R = P.BUILTIN_PRESETS['Roman'];
 const N = ' ';
 const sure = t => P.applyText(t, P.analyzeParagraph(t, R, {}).filter(e => !e.doubt));
 const doubts = t => P.analyzeParagraph(t, R, {}).filter(e => e.doubt).map(e => e.rule);

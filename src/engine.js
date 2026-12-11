@@ -127,7 +127,18 @@
     ellipsisBeforePunct: 'none',
     thousands: 'thin',
   });
-  const BUILTIN_PRESETS = { 'Roman (Imprimerie nationale)': ROMAN, 'BD': BD };
+  // Préréglage par défaut : Imprimerie nationale, version stricte
+  // (Lexique des règles typographiques en usage à l'Imprimerie nationale)
+  const IN = Object.assign({}, ROMAN, {
+    spaceBeforeHigh: 'thin', spaceBeforeColon: 'nbsp', ellipsisBeforePunct: 'thin',
+    quotesInnerSpace: 'nbsp', chevronInnerSpace: 'nbsp',
+    nounNumber: 'nbsp', numberNoun: 'nbsp', monthYear: 'nbsp', units: 'nbsp', phone: 'nbsp',
+    dialogueDash: 'em', dialogueSpace: 'nbsp', inciseDash: 'en', inciseSpace: 'nbsp',
+    thousands: 'thin', hours: 'nbsp',
+    abbrevSup: true, ordinalSup: true, numero: true,
+  });
+  const BUILTIN_PRESETS = { 'Imprimerie nationale': IN, 'Roman': ROMAN, 'BD': BD };
+  const DEFAULT_PRESET = 'Imprimerie nationale';
 
   const RULES = {
     apostrophe: ['Général', 'Apostrophes'],
@@ -1153,7 +1164,7 @@
     const r = new Uint8Array(bytes.length + 3); r.set([0xEF, 0xBB, 0xBF]); r.set(bytes, 3); return r;
   }
 
-  const API = { SCHEMA, BUILTIN_PRESETS, RULES, analyzeParagraph, analyzeOne, applyText, diff, load, analyze, save, paragraphsOf, NBSP, THIN };
+  const API = { SCHEMA, BUILTIN_PRESETS, DEFAULT_PRESET, RULES, analyzeParagraph, analyzeOne, applyText, diff, load, analyze, save, paragraphsOf, NBSP, THIN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Prote = API;
 })(typeof self !== 'undefined' ? self : this);

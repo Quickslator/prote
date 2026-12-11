@@ -4,7 +4,7 @@ const env={JSZip, parse:s=>new DOMParser().parseFromString(s,'application/xml'),
 (async()=>{
  const buf=fs.readFileSync('test/in.docx');
  let m=await P.load('in.docx',buf,env); let paras=P.paragraphsOf(m);
- const S=P.BUILTIN_PRESETS['Roman (Imprimerie nationale)'];
+ const S=P.BUILTIN_PRESETS['Roman'];
  // modification manuelle du 3e paragraphe
  const t0=paras[2].text, base='Texte en italique à modifier à la main, vraiment!';
  const d=P.diff(t0,base); paras[2].base=base; paras[2].baseMap=d.map;

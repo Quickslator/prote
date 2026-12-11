@@ -11,7 +11,7 @@ async def main():
         await pg.click('#allBtn'); print(await pg.inner_text('#pp0'))
         await pg.click('#settingsBtn'); await pg.select_option('#presetSel','BD')
         await pg.click('#pSaveAs'); await pg.click('#pDef')
-        await pg.select_option('#presetSel','Roman (Imprimerie nationale)'); await pg.click('#pDel')
+        await pg.select_option('#presetSel','Roman'); await pg.click('#pDel')
         await pg.select_option('#presetSel','BD'); await pg.click('#pDel')
         print([await o.inner_text() for o in await pg.query_selector_all('#presetSel option')], 'del disabled:', await pg.is_disabled('#pDel'))
         await pg.reload(); print('après rechargement:', await pg.eval_on_selector('#presetTop','e=>e.value'))

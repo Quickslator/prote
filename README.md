@@ -3,7 +3,8 @@
 Correcteur **typographique, orthographique et grammatical** pour le français, entièrement **hors ligne**.
 Pensé pour les professionnels de l’édition (traduction, correction, BD, roman).
 
-- Typographie selon des préréglages modifiables (Imprimerie nationale, BD…), inspirés des réglages d’Antidote.
+- Typographie selon des préréglages modifiables (Imprimerie nationale, Roman, BD…), inspirés des réglages d’Antidote.
+- Rechercher-remplacer avec caractères spéciaux (espaces insécables et fines, tirets…).
 - Orthographe et grammaire grâce à **Grammalecte 2.3** (© Olivier R., GPL 3, projet repris par Algoo).
 - Formats : `.docx` (mise en forme préservée), `.txt`, `.md`.
 - Interface façon Antidote : texte intégral, volet des corrections par catégorie, filtres, thème sombre.
@@ -21,6 +22,7 @@ Pensé pour les professionnels de l’édition (traduction, correction, BD, roma
 | `src/engine.js` | moteur typographique, lecture et écriture des fichiers |
 | `src/index.html` | interface |
 | `src/gl_worker.js` | passerelle vers Grammalecte (exécutée en arrière-plan) |
+| `src/icons.js` | icônes Lucide (licence ISC) utilisées par l’interface |
 | `grammalecte/` | fichiers de Grammalecte 2.3 utilisés par Prote (non modifiés) |
 | `dist/index.html` | Prote assemblé en un seul fichier (produit par `build.py`) |
 | `src-tauri/` | application de bureau (Tauri 2) |
