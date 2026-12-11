@@ -29,7 +29,7 @@ jobs:
     env:
       APPIMAGE_EXTRACT_AND_RUN: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Bibliothèques Linux
         if: runner.os == 'Linux'
@@ -46,9 +46,9 @@ jobs:
           workspaces: './src-tauri -> target'
 
       - name: Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Outil Tauri
         run: npm install -g @tauri-apps/cli@^2
@@ -72,7 +72,7 @@ jobs:
           cp src-tauri/target/release/bundle/appimage/*.AppImage livraison/
 
       - name: Fichiers à télécharger
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: livraison/*
@@ -84,16 +84,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Version
         id: ver
         run: echo "v=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: livraison
           merge-multiple: true
       - name: Publication
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.ver.outputs.v }}
           name: Prote ${{ steps.ver.outputs.v }}
