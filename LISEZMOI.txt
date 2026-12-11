@@ -1,0 +1,24 @@
+PROTE 0.5 — correcteur typographique, orthographique et grammatical hors ligne
+==============================================================================
+
+VERSION NAVIGATEUR : double-cliquez sur « Prote 0.5.html » (Edge, Chrome ou Firefox).
+VERSION INSTALLÉE  : Prote_0.5.0_x64-setup.exe (installateur) ou Prote-portable.exe, produits par GitHub.
+
+UTILISATION
+- Ouvrir (Ctrl+O) ou glisser un .docx, .txt ou .md dans la fenêtre.
+- Volet de droite : corrections par catégorie. Un clic sur un compteur (typo, douteuses, ortho/gramm.,
+  acceptées, refusées) filtre l'affichage ; un second clic retire le filtre.
+- Clic sur une correction dans le texte : bulle Accepter / Refuser (touches A et R).
+  Grammaire et orthographe : choisir une suggestion, « Ignorer », ou « Ajouter au dictionnaire ».
+- « Corriger la typo sûre » et « Toute la typo » ne touchent jamais à la grammaire ni à l'orthographe.
+- Double-clic sur un paragraphe pour le modifier à la main.
+- Enregistrer (Ctrl+S) : écrase le fichier ouvert (version installée : copie .bak de l'original
+  avant le premier enregistrement). Enregistrer sous (Ctrl+Maj+S) : crée une copie.
+  Dans le navigateur, « Enregistrer » n'est possible que si le fichier a été ouvert avec « Ouvrir… » sous Edge ou Chrome.
+- Case « Espaces » : affiche les insécables (° bleu) et les fines (· violet).
+- Bouton rond : thème automatique, clair ou sombre.
+
+Couleurs : orange = typographie, violet = douteux, bleu = grammaire, rouge = orthographe,
+vert = acceptée, gris barré = refusée.
+
+Licence GPL 3. Orthographe et grammaire : Grammalecte 2.3 © Olivier R., projet repris par Algoo.

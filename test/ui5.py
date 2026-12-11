@@ -1,0 +1,25 @@
+import asyncio, pathlib, time
+from playwright.async_api import async_playwright
+root=pathlib.Path('/home/claude/prote')
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1500,'height':900}, accept_downloads=True)
+        errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        await pg.add_init_script('delete window.showSaveFilePicker; delete window.showOpenFilePicker')
+        t=time.time(); await pg.goto((root/'dist/index.html').as_uri()); print('load s', round(time.time()-t,2))
+        await pg.set_input_files('#fileInput', str(root/'test/in4.docx'))
+        await pg.wait_for_function("document.querySelector('#glStatus').textContent.includes('terminée') || document.querySelector('#glStatus').textContent.includes('pu démarrer')", timeout=30000)
+        print(await pg.inner_text('#glStatus')); print(await pg.inner_text('#counts'))
+        await pg.screenshot(path=str(root/'test/g1.png'))
+        await pg.click('.mk.gram >> nth=0'); await pg.screenshot(path=str(root/'test/g2.png'))
+        await pg.click('#pop [data-alt="0"]')
+        await pg.click('.mk.spell >> nth=0'); await pg.click('#pop [data-a=dict]')
+        await pg.click('[data-f=lang]'); await pg.wait_for_timeout(200); await pg.screenshot(path=str(root/'test/g3.png'))
+        await pg.click('#sureBtn')
+        await pg.click('#showSp'); await pg.click('#themeBtn'); await pg.click('#themeBtn'); await pg.screenshot(path=str(root/'test/g4.png'))
+        pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        async with pg.expect_download() as dl: await pg.click('#saveBtn')
+        d=await dl.value; await d.save_as(str(root/'test/out4.docx'))
+        await pg.wait_for_timeout(1500); print('après save:', await pg.inner_text('#counts'))
+        print('ERR',errs[:5]); await b.close()
+asyncio.run(main())

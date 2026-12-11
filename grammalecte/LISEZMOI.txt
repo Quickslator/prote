@@ -1,0 +1,4 @@
+Grammalecte 2.3.0 — correcteur grammatical et orthographique pour le français
+© Olivier R. — licence GPL 3 — https://grammalecte.net (projet repris par Algoo en 2026)
+Fichiers extraits sans modification de l'extension Firefox grammalecte_fr-2.3.0.xpi.
+Seuls les fichiers utilisés par Prote sont conservés ici.

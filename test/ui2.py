@@ -1,0 +1,42 @@
+import asyncio, pathlib, time
+from playwright.async_api import async_playwright
+root=pathlib.Path('/home/claude/prote')
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch()
+        pg=await b.new_page(viewport={'width':1500,'height':900}, accept_downloads=True)
+        errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.add_init_script('delete window.showSaveFilePicker')
+        await pg.goto((root/'dist/Prote.html').as_uri())
+        await pg.select_option('#presetTop','BD')
+        await pg.set_input_files('#fileInput', str(root/'test/in.docx'))
+        await pg.wait_for_selector('.mk')
+        print(await pg.inner_text('#counts'))
+        await pg.click('.mk >> nth=1')
+        await pg.screenshot(path=str(root/'test/s1.png'))
+        await pg.click('#pop [data-a=accepted]')
+        await pg.click('#sureBtn'); await pg.wait_for_timeout(300)
+        print(await pg.inner_text('#counts'), '|', await pg.inner_text('#toastMsg'))
+        await pg.click('.rule >> nth=0'); await pg.wait_for_timeout(200)
+        await pg.screenshot(path=str(root/'test/s2.png'))
+        # édition manuelle
+        await pg.dblclick('#pp2', position={'x':400,'y':10})
+        await pg.fill('#pp2 textarea', 'Texte en italique à modifier a la main , vraiment!')
+        await pg.keyboard.press('Control+Enter'); await pg.wait_for_timeout(200)
+        print('edit:', await pg.inner_text('#pp2'))
+        await pg.click('#sureBtn')
+        pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        async with pg.expect_download() as dl:
+            await pg.click('#saveBtn')
+        d=await dl.value; await d.save_as(str(root/'test/ui_out.docx'))
+        # gros fichier
+        t=time.time()
+        await pg.set_input_files('#fileInput', str(root/'test/big.docx'))
+        await pg.wait_for_function("document.querySelector('#fname').textContent.includes('big')")
+        print('big open s', round(time.time()-t,2), await pg.inner_text('#counts'))
+        t=time.time(); await pg.click('#sureBtn'); await pg.wait_for_timeout(50); print('bulk s', round(time.time()-t,2))
+        t=time.time(); await pg.click('.mk >> nth=5'); await pg.click('#pop [data-a=refused]'); print('single s', round(time.time()-t,2))
+        await pg.screenshot(path=str(root/'test/s3.png'))
+        print('ERR',errs)
+        await b.close()
+asyncio.run(main())
