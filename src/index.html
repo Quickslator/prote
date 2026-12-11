@@ -171,6 +171,7 @@ aside{width:var(--sidew,420px);min-width:300px;background:var(--side);border-lef
 ::highlight(prote-find-cur){background:#ff9d2e;color:#1a1a1a}
 .para.findcur{outline:2px solid #ff9d2e;outline-offset:2px}
 /* fenêtre de question */
+#askModal{z-index:70}
 #askModal .card{width:460px}
 #askModal h3{font:600 17px/1.3 "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 #askMsg{white-space:pre-line;margin:6px 0}
@@ -732,10 +733,12 @@ async function pickOpen(){
   } else $('#fileInput').click();
 }
 async function openPath(path){
+  // d'abord la question sur le document en cours, puis seulement l'écran « Ouverture… »
+  if (!(await guardUnsaved('Ouvrir « ' + basename(path) + ' »'))) return;
   busy(true, 'Ouverture…');
   try {
     const buf = await TAURI.core.invoke('read_file', { path });
-    await openData({ name: basename(path), buffer: buf instanceof ArrayBuffer ? buf : new Uint8Array(buf).buffer, path });
+    await openData({ name: basename(path), buffer: buf instanceof ArrayBuffer ? buf : new Uint8Array(buf).buffer, path }, null, true);
   } catch (e) { busy(false); alertBox('Impossible d’ouvrir ce fichier.\n\n' + e, 'Ouverture impossible'); }
 }
 $('#openBtn').onclick = pickOpen;
@@ -760,8 +763,8 @@ async function guardUnsaved(title){
   if (c === 'save') return (await saveDoc()) && !needsSave();
   return true;
 }
-async function openData(f, keep){
-  if (!keep && !(await guardUnsaved('Ouvrir « ' + f.name + ' »'))) { busy(false); return; }
+async function openData(f, keep, guarded){
+  if (!keep && !guarded) { busy(false); if (!(await guardUnsaved('Ouvrir « ' + f.name + ' »'))) return; }
   busy(true, 'Analyse en cours…');
   try {
     const m = await Prote.load(f.name, f.buffer.slice(0), env);
