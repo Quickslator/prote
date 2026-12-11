@@ -263,7 +263,7 @@ summary{cursor:pointer;padding:8px 10px;font-weight:600}
   <div class="note">Version 0.6.0</div>
   <p>Correcteur typographique, orthographique et grammatical pour le français, entièrement hors ligne.</p>
   <p><b>Auteur :</b> Laurent Laget — <a data-link="mailto:laurent.laget@proton.me">laurent.laget@proton.me</a></p>
-  <p><b>Licence :</b> GPL 3 (logiciel libre). Code source : <a data-link="https://github.com/Comtegal/prote">github.com/Comtegal/prote</a></p>
+  <p><b>Licence :</b> GPL 3 (logiciel libre). Code source : <a data-link="https://github.com/Quickslator/prote">github.com/Quickslator/prote</a></p>
   <p class="note">Orthographe et grammaire : Grammalecte <span class="glVerTxt">2.3</span> © Olivier R., GPL 3, projet repris par Algoo — <a data-link="https://grammalecte.net">grammalecte.net</a>.<br>
   Lecture des fichiers Office : JSZip (MIT). Application de bureau : Tauri (MIT / Apache 2.0).</p>
   <div class="row"><button class="btn" data-close>Fermer</button></div>
@@ -2097,7 +2097,7 @@ $('#reportBtn').onclick = () => {
 
 /* ================= Menu, à propos, mises à jour ================= */
 const VERSION = '0.6.0';
-const REPO = 'Comtegal/prote';
+const REPO = 'Quickslator/prote';
 function openLink(url){
   if (TAURI && TAURI.opener) TAURI.opener.openUrl(url).catch(() => {});
   else window.open(url, '_blank', 'noopener');
