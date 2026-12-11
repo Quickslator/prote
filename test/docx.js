@@ -4,7 +4,7 @@ const env={JSZip, parse:s=>new DOMParser().parseFromString(s,'application/xml'),
 (async()=>{
  const [inp,outp,preset]=process.argv.slice(2);
  const m=await P.load(inp, fs.readFileSync(inp), env);
- const S=P.BUILTIN_PRESETS[preset||'Roman (Imprimerie nationale)'];
+ const S=P.BUILTIN_PRESETS[preset||'Roman'];
  const sugg=P.analyze(m,S);
  const acc=sugg.map(l=>l.filter(e=>!e.doubt));
  console.log('paragraphes',sugg.length,'corrections',acc.flat().length);

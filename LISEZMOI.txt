@@ -1,24 +1,35 @@
-PROTE 0.5 — correcteur typographique, orthographique et grammatical hors ligne
+PROTE 0.7 — correcteur typographique, orthographique et grammatical hors ligne
 ==============================================================================
 
-VERSION NAVIGATEUR : double-cliquez sur « Prote 0.5.html » (Edge, Chrome ou Firefox).
-VERSION INSTALLÉE  : Prote_0.5.0_x64-setup.exe (installateur) ou Prote-portable.exe, produits par GitHub.
+VERSION INSTALLÉE  : Prote_0.7.0_x64-setup.exe (installateur) ou Prote-portable.exe, produits par GitHub.
+VERSION NAVIGATEUR : ouvrir dist/index.html dans Edge, Chrome ou Firefox.
 
 UTILISATION
-- Ouvrir (Ctrl+O) ou glisser un .docx, .txt ou .md dans la fenêtre.
-- Volet de droite : corrections par catégorie. Un clic sur un compteur (typo, douteuses, ortho/gramm.,
-  acceptées, refusées) filtre l'affichage ; un second clic retire le filtre.
+- Ouvrir (Ctrl+O) ou glisser un document dans la fenêtre : Word (.docx), LibreOffice (.odt),
+  InDesign (.idml), XLIFF de traduction, texte (.txt, .md).
+- En haut : ¶ montre les espaces insécables et fines, le bouton suivant choisit le thème
+  (automatique, clair, sombre, et page blanche en mode sombre),
+  puis le préréglage et ses réglages (roue dentée), Ouvrir, Enregistrer (la petite flèche
+  donne « Enregistrer sous » et le rapport de correction) et le menu ☰.
+  Survoler un bouton affiche son rôle et son raccourci clavier.
+- Préréglages : « Imprimerie nationale » (par défaut), « Roman » et « BD ». Prote rouvre le dernier utilisé.
+- Volet de droite : corrections par catégorie. Un clic sur une pastille (typo, douteuses, orthographe,
+  grammaire) ou sur « acceptées » / « refusées » filtre l'affichage ; un second clic retire le filtre.
 - Clic sur une correction dans le texte : bulle Accepter / Refuser (touches A et R).
   Grammaire et orthographe : choisir une suggestion, « Ignorer », ou « Ajouter au dictionnaire ».
-- « Corriger la typo sûre » et « Toute la typo » ne touchent jamais à la grammaire ni à l'orthographe.
+- « Corriger la typo sûre » (et sa flèche : « Toute la typo », « Tout remettre à traiter »)
+  ne touche jamais à la grammaire ni à l'orthographe.
 - Double-clic sur un paragraphe pour le modifier à la main.
+- Ctrl+F : rechercher. Ctrl+H : rechercher et remplacer. Bouton « ^ Spécial » pour les espaces
+  insécables (^s), fines (^f), toute espace (^w), tirets (^+ cadratin, ^= demi-cadratin), etc.
+- Ctrl+Z / Ctrl+Y : annuler / rétablir.
 - Enregistrer (Ctrl+S) : écrase le fichier ouvert (version installée : copie .bak de l'original
   avant le premier enregistrement). Enregistrer sous (Ctrl+Maj+S) : crée une copie.
-  Dans le navigateur, « Enregistrer » n'est possible que si le fichier a été ouvert avec « Ouvrir… » sous Edge ou Chrome.
-- Case « Espaces » : affiche les insécables (° bleu) et les fines (· violet).
-- Bouton rond : thème automatique, clair ou sombre.
-
-Couleurs : orange = typographie, violet = douteux, bleu = grammaire, rouge = orthographe,
-vert = acceptée, gris barré = refusée.
+- Barre du bas : mots, signes, feuillets de 1 500 signes ; bouton « ? » pour la légende et l'aide.
+- Fermer le document sans quitter Prote : menu ☰ ou Ctrl+W. Les documents récents sont proposés
+  sur l'écran d'accueil et dans le menu ☰.
+- Un « • » dans le titre de la fenêtre signale des corrections non enregistrées : Prote le demande
+  avant de fermer ou d'ouvrir un autre fichier.
 
 Licence GPL 3. Orthographe et grammaire : Grammalecte 2.3 © Olivier R., projet repris par Algoo.
+Icônes : Lucide (licence ISC).

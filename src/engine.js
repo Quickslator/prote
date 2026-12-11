@@ -82,6 +82,8 @@
       { key: 'abbrevSup', label: 'Mme, Mlle, Dr en exposant (.docx)', type: 'check' },
       { key: 'ligatures', label: 'Ligatures (coeur → cœur, ex aequo → ex æquo)', type: 'check' },
       { key: 'accentCaps', label: 'Majuscules accentuées (Etat → État, A Paris → À Paris)', type: 'check' },
+      { key: 'multiply', label: 'Signe de multiplication (10 x 20 → 10 × 20)', type: 'check' },
+      { key: 'minusSign', label: 'Signe moins devant un nombre (-5 °C → −5 °C)', type: 'check' },
     ]},
     { group: 'Espaces superflues', items: [
       { key: 'collapseSpaces', label: 'Réduire les espaces multiples', type: 'check' },
@@ -113,7 +115,7 @@
     nounNumber: 'nbsp', numberNoun: 'off', monthYear: 'off', nbspAbbrev: true, initials: true, particles: true, romanNames: true, units: 'nbsp', phone: 'nbsp', coords: true,
     dialogueDash: 'em', dialogueSpace: 'normal', inciseDash: 'en', inciseSpace: 'normal', listDash: 'en', separatorDash: 'en', intervalDash: true, doubleHyphen: 'ellipsis',
     thousands: 'nbsp', thousands4: false, decimalTriads: true, decimalComma: true, hours: 'nbsp', hoursZeros: false, ordinals: true, ordinalSup: true, numero: true,
-    mrToM: true, abbrevSup: false, ligatures: true, accentCaps: true,
+    mrToM: true, abbrevSup: false, ligatures: true, accentCaps: true, multiply: true, minusSign: true,
     collapseSpaces: true, trailingSpaces: true,
     glGrammar: true, glSpell: true, glVirg: true, glMaj: true, glNeg: false, glRedon: false,
     autoAccept: false, backup: true,
@@ -125,7 +127,18 @@
     ellipsisBeforePunct: 'none',
     thousands: 'thin',
   });
-  const BUILTIN_PRESETS = { 'Roman (Imprimerie nationale)': ROMAN, 'BD': BD };
+  // Préréglage par défaut : Imprimerie nationale, version stricte
+  // (Lexique des règles typographiques en usage à l'Imprimerie nationale)
+  const IN = Object.assign({}, ROMAN, {
+    spaceBeforeHigh: 'thin', spaceBeforeColon: 'nbsp', ellipsisBeforePunct: 'thin',
+    quotesInnerSpace: 'nbsp', chevronInnerSpace: 'nbsp',
+    nounNumber: 'nbsp', numberNoun: 'nbsp', monthYear: 'nbsp', units: 'nbsp', phone: 'nbsp',
+    dialogueDash: 'em', dialogueSpace: 'nbsp', inciseDash: 'en', inciseSpace: 'nbsp',
+    thousands: 'thin', hours: 'nbsp',
+    abbrevSup: true, ordinalSup: true, numero: true,
+  });
+  const BUILTIN_PRESETS = { 'Imprimerie nationale': IN, 'Roman': ROMAN, 'BD': BD };
+  const DEFAULT_PRESET = 'Imprimerie nationale';
 
   const RULES = {
     apostrophe: ['Général', 'Apostrophes'],
@@ -159,6 +172,8 @@
     abbrev: ['Orthotypographie', 'Abréviations'],
     ligature: ['Orthotypographie', 'Ligatures œ / æ'],
     caps: ['Orthotypographie', 'Majuscules accentuées'],
+    multiply: ['Orthotypographie', 'Signe de multiplication ×'],
+    minus: ['Orthotypographie', 'Signe moins −'],
   };
 
   /* ------------------------------------------------------------------ */
@@ -202,6 +217,11 @@
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const RE_NOUN_NUM = new RegExp('(?<![\\p{L}\\d])(' + NOUNS_BEFORE_NUMBER.flatMap(w => [w, capFirst(w)]).map(reEsc).join('|') +
     ')( )(?=\\p{Lu}?-?\\d|[IVXLC]+(?![\\p{L}\\d]))', 'gu');
+  const RE_MULT = new RegExp('(\\d(?:[' + WSC + ']?(?:cm|mm|km|m|px|po|pt))?)([' + WSC + ']?)[xX]([' + WSC + ']?)(?=\\d)', 'gu');
+  const RE_MINUS = new RegExp('(?<=^|[' + WSC + '(\\[=/])-(?=\\d)', 'gu');
+  // abréviation collée à un chiffre : « p.12 » → « p. 12 »
+  const RE_ABBR_NUM = new RegExp('(?<![\\p{L}\\d])(' + NOUNS_BEFORE_NUMBER.filter(w => w.endsWith('.')).flatMap(w => [w, capFirst(w)]).map(reEsc).join('|') +
+    ')(?=\\d)', 'gu');
   const RE_MONTH_YEAR = new RegExp('(?<![\\p{L}])(' + MONTHS.flatMap(w => [w, capFirst(w)]).join('|') + ')( )(?=\\d{4}(?!\\d))', 'gu');
 
   /* ------------------------------------------------------------------ */
@@ -555,6 +575,7 @@
       const sp = SPACES[S.nounNumber];
       for (const m of text.matchAll(RE_NOUN_NUM)) add(m.index + m[1].length, m.index + m[1].length + 1, sp, 'nounnum');
       for (const m of text.matchAll(/(?<![\p{L}\d])([nN][°º])(?=\d)/gu)) add(m.index + 2, m.index + 2, sp, 'nounnum');
+      for (const m of text.matchAll(RE_ABBR_NUM)) add(m.index + m[1].length, m.index + m[1].length, sp, 'nounnum');
     }
     if (S.romanNames) {
       for (const m of text.matchAll(/(?<=\p{Lu}\p{Ll}+)( )(?=(?:[IVX]{2,}|I(?:er|re))(?![\p{L}\d]))/gu)) add(m.index, m.index + 1, NBSP, 'nounnum');
@@ -596,11 +617,29 @@
         if (CAPS[w]) { if (w === 'Ca' && !sentenceStart(text, m.index)) continue; add(m.index, m.index + w.length, CAPS[w], 'caps'); }
         else if (CAPS_DOUBT[w]) add(m.index, m.index + w.length, CAPS_DOUBT[w], 'caps', { doubt: true, msg: 'Mot français ou étranger ?' });
       }
-      for (const m of text.matchAll(/(?<![\p{L}\d'’])A(?=[   ]+(\p{L}+))/gu)) {
+      for (const m of text.matchAll(/(?<![\p{L}\d'’])A(?=[   ]+(\p{L}+|\d))/gu)) {
         if (!sentenceStart(text, m.index)) continue;
         const nextw = m[1];
         if (nextw.length > 1 && nextw === nextw.toUpperCase()) continue;
         add(m.index, m.index + 1, 'À', 'caps');
+      }
+    }
+
+    // ---------- signe de multiplication : 10 x 20 → 10 × 20
+    if (S.multiply) {
+      for (const m of text.matchAll(RE_MULT)) {
+        const s = m.index + m[1].length, e = m.index + m[0].length;
+        const spaced = !!m[2] && !!m[3];
+        add(s, e, NBSP + '×' + NBSP, 'multiply', spaced ? {} : { doubt: true, msg: 'Signe de multiplication ?' });
+      }
+    }
+
+    // ---------- signe moins : -5 °C → −5 °C
+    if (S.minusSign) {
+      for (const m of text.matchAll(RE_MINUS)) {
+        if (m.index < Math.max(dlgEnd, 1) && /^[\s(\[=]*$/.test(text.slice(0, m.index))) continue;
+        let k = m.index; while (k > 0 && isWS(text[k - 1])) k--;
+        add(m.index, m.index + 1, '−', 'minus', isDigit(text[k - 1]) ? { doubt: true, msg: 'Signe moins ou intervalle ?' } : {});
       }
     }
 
@@ -1125,7 +1164,7 @@
     const r = new Uint8Array(bytes.length + 3); r.set([0xEF, 0xBB, 0xBF]); r.set(bytes, 3); return r;
   }
 
-  const API = { SCHEMA, BUILTIN_PRESETS, RULES, analyzeParagraph, analyzeOne, applyText, diff, load, analyze, save, paragraphsOf, NBSP, THIN };
+  const API = { SCHEMA, BUILTIN_PRESETS, DEFAULT_PRESET, RULES, analyzeParagraph, analyzeOne, applyText, diff, load, analyze, save, paragraphsOf, NBSP, THIN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Prote = API;
 })(typeof self !== 'undefined' ? self : this);

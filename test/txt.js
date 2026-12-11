@@ -1,5 +1,5 @@
 const fs=require('fs'),P=require('../src/engine.js');
-(async()=>{for(const name of ['Roman (Imprimerie nationale)','BD']){
+(async()=>{for(const name of ['Roman','BD']){
  const m=await P.load('sample.txt',fs.readFileSync('test/sample.txt'),{});
  const s=P.analyze(m,P.BUILTIN_PRESETS[name]);
  const out=new TextDecoder().decode(P.save? await P.save(m,s.map(l=>l.filter(e=>!e.doubt)),{}):'');
