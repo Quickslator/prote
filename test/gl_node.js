@@ -1,5 +1,5 @@
 const vm=require('vm'),fs=require('fs'),path=require('path');
-const G='/home/claude/prote/grammalecte/';
+const G=path.join(__dirname,'../grammalecte/');
 const order=["graphspell/helpers.js","graphspell/str_transform.js","graphspell/char_player.js","graphspell/lexgraph_fr.js","graphspell/ibdawg.js","graphspell/spellchecker.js","text.js","graphspell/tokenizer.js","fr/conj.js","fr/mfsp.js","fr/phonet.js","fr/cregex.js","fr/gc_options.js","fr/gc_functions.js","fr/gc_rules.js","fr/gc_rules_graph.js","fr/gc_engine.js"];
 const ctx={console,self:{}};ctx.self=ctx;vm.createContext(ctx);
 for(const f of order){ vm.runInContext(fs.readFileSync(G+f,'utf8'),ctx,{filename:f}); if(f.endsWith('helpers.js')) vm.runInContext(`helpers.loadFile=function(p){return __load(p)}`,ctx); }

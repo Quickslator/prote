@@ -2,12 +2,13 @@
 // Licence GPL 3. Orthographe et grammaire : Grammalecte © Olivier R. (GPL 3).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod save;
+
 use std::{
     fs, io,
     path::Path,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
-    thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{Emitter, Manager, WindowEvent};
@@ -23,6 +24,13 @@ struct ClosePending(AtomicU64);
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn disk_full(name: &str) -> String {
+    format!(
+        "Le disque est plein : « {} » n’a pas été enregistré. L’original n’a pas été modifié. Libérez de la place ou utilisez « Enregistrer sous » vers un autre disque.",
+        name
+    )
 }
 
 /// Message d'erreur compréhensible pour les cas fréquents sous Windows et Linux.
@@ -45,6 +53,9 @@ fn friendly(e: &io::Error, path: &str) -> String {
             name,
             e.raw_os_error().unwrap_or(0)
         ),
+        // disque plein (Windows : 39 et 112, Linux : 28)
+        Some(28) if cfg!(unix) => disk_full(&name),
+        Some(39) | Some(112) if cfg!(windows) => disk_full(&name),
         _ if e.kind() == io::ErrorKind::PermissionDenied => format!(
             "Accès refusé pour « {} ». Le dossier n’est peut-être pas accessible en écriture : utilisez « Enregistrer sous ».",
             name
@@ -54,16 +65,14 @@ fn friendly(e: &io::Error, path: &str) -> String {
 }
 
 /// Lit un fichier et le renvoie tel quel (octets bruts).
-#[tauri::command]
+#[tauri::command(async)]
 fn read_file(path: String) -> Result<Response, String> {
     fs::read(&path).map(Response::new).map_err(|e| e.to_string())
 }
 
-/// Écrit un fichier : d'abord un fichier temporaire puis remplacement (avec quelques
-/// nouvelles tentatives, car un antivirus ou OneDrive peut bloquer brièvement le fichier),
-/// et en dernier recours écriture directe dans le fichier.
+/// Écrit un fichier sans risquer de perdre l'original (voir save.rs).
 /// Les octets arrivent dans le corps de la requête, le chemin dans l'en-tête « path ».
-#[tauri::command]
+#[tauri::command(async)]
 fn write_file(request: Request<'_>) -> Result<(), String> {
     let data = match request.body() {
         InvokeBody::Raw(bytes) => bytes,
@@ -77,27 +86,15 @@ fn write_file(request: Request<'_>) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let path = urlencoding::decode(header).map_err(|e| e.to_string())?.into_owned();
 
-    let tmp = format!("{}.prote-tmp", path);
-    if fs::write(&tmp, data).is_ok() {
-        for _ in 0..6 {
-            if fs::rename(&tmp, &path).is_ok() {
-                return Ok(());
-            }
-            thread::sleep(Duration::from_millis(250));
-        }
-        let _ = fs::remove_file(&tmp);
-        // dernier recours : écrire directement dans le fichier existant
-        return fs::write(&path, data).map_err(|e| friendly(&e, &path));
-    }
-    // le dossier refuse la création du fichier temporaire : écriture directe
-    fs::write(&path, data).map_err(|e| friendly(&e, &path))
+    save::write_safely(&path, data).map_err(|e| friendly(&e, &path))
 }
 
 /// Copie de sécurité de l'original (nom.docx → nom.docx.bak) avant le premier « Enregistrer ».
+/// Une copie existante est conservée : c'est elle, l'original.
 /// Un échec de copie n'empêche pas l'enregistrement : il est simplement signalé.
-#[tauri::command]
-fn backup_file(path: String) -> Result<bool, String> {
-    Ok(fs::copy(&path, format!("{}.bak", path)).is_ok())
+#[tauri::command(async)]
+fn backup_file(path: String) -> Result<&'static str, String> {
+    Ok(save::backup_once(&path))
 }
 
 /// L'interface signale si le document a des modifications non enregistrées.

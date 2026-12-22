@@ -695,7 +695,14 @@ function toast(msg, undo){
 }
 $('#toastUndo').onclick = () => { $('#toast').classList.remove('on'); if (undoFn) { const f = undoFn; undoFn = null; f(); } };
 const snapshot = () => sugg.flat().map(e => [e, e.state, e.rep]);
-const restore = snap => { snap.forEach(([e, st, rep]) => { e.state = st; e.rep = rep; }); renderAll(); };
+// remet un instantané ; renvoie faux si plus aucune de ces corrections n'existe (réglages changés entre-temps)
+function setSnap(snap){
+  let live = false;
+  snap.forEach(([e, st, rep]) => { e.state = st; e.rep = rep; if (!live && isLive(e)) live = true; });
+  return live;
+}
+const isLive = e => !!sugg[e.p] && sugg[e.p].includes(e);
+const restore = snap => { const ok = setSnap(snap); renderAll(); return ok; };
 
 /* ================= Historique (Ctrl+Z / Ctrl+Y) ================= */
 let undoStack = [], redoStack = [], docDirty = false;
@@ -722,31 +729,41 @@ function syncUnsaved(){
 setInterval(syncUnsaved, 400);
 function doUndo(){
   commitEdit();
-  const h = undoStack.pop(); if (!h) { toast('Rien à annuler'); return; }
-  h.undo(); redoStack.push(h); docDirty = true; updUndo(); toast('Annulé : ' + h.label);
+  let h; do { h = undoStack.pop(); } while (h && h.undo() === false);   // on passe les actions devenues sans objet
+  if (!h) { updUndo(); toast('Rien à annuler'); return; }
+  redoStack.push(h); docDirty = true; updUndo(); toast('Annulé : ' + h.label);
 }
 function doRedo(){
   commitEdit();
-  const h = redoStack.pop(); if (!h) { toast('Rien à rétablir'); return; }
-  h.redo(); undoStack.push(h); docDirty = true; updUndo(); toast('Rétabli : ' + h.label);
+  let h; do { h = redoStack.pop(); } while (h && h.redo() === false);
+  if (!h) { updUndo(); toast('Rien à rétablir'); return; }
+  undoStack.push(h); docDirty = true; updUndo(); toast('Rétabli : ' + h.label);
 }
 // action globale fondée sur un instantané de tous les états
 function recordSnap(label, before){ const after = snapshot(); return record(label, () => restore(before), () => restore(after)); }
 // redessine les paragraphes qui contiennent ces corrections
 function repaint(es){
-  const set = new Set(es), ps = [];
-  sugg.forEach((l, p) => { if (l.some(e => set.has(e))) ps.push(p); });
+  const ps = [...new Set(es.map(e => e.p))];
   if (ps.length > 150) renderText(); else ps.forEach(refreshPara);
   renderSide();
 }
 // change l'état d'une ou plusieurs corrections : items = [[e, état, remplacement?]]
 function applyStates(items, label){
   items = items.filter(([e, st, rep]) => !(st === 'accepted' && (rep != null ? rep : e.rep) == null) && (e.state !== st || (rep != null && rep !== e.rep)));
+  // deux corrections qui se chevauchent ne peuvent pas être acceptées ensemble : la dernière choisie l'emporte
+  const chosen = new Map(items.map(it => [it[0], it])), taken = [];
+  items = items.filter(([e, st]) => {
+    if (st !== 'accepted') return true;
+    if (taken.some(x => x.p === e.p && overlaps(x, e))) { chosen.delete(e); return false; }
+    if (e.gl) taken.push(e);
+    return true;
+  });
+  taken.forEach(e => sugg[e.p].forEach(x => { if (x !== e && x.state === 'accepted' && !chosen.has(x) && overlaps(x, e)) { chosen.set(x, 1); items.push([x, 'pending']); } }));
   if (!items.length) return null;
   const before = items.map(([e]) => [e, e.state, e.rep]);
   items.forEach(([e, st, rep]) => { if (rep != null) e.rep = rep; e.state = st; });
   const after = items.map(([e]) => [e, e.state, e.rep]);
-  const paint = snap => { snap.forEach(([e, st, rep]) => { e.state = st; e.rep = rep; }); repaint(snap.map(x => x[0])); };
+  const paint = snap => { const ok = setSnap(snap); repaint(snap.map(x => x[0]).filter(isLive)); return ok; };
   repaint(items.map(x => x[0]));
   return record(label, () => paint(before), () => paint(after));
 }
@@ -754,8 +771,7 @@ const STATE_VERB = { accepted: 'acceptée', refused: 'refusée', pending: 'remis
 const stateLabel = (st, n) => plural(n, 'correction') + ' ' + STATE_VERB[st] + (n > 1 ? 's' : '');
 // corrections semblables à traiter : même règle, même texte d'origine (et même remplacement pour la typo)
 function similarOf(e){
-  let t0 = null;
-  sugg.forEach((l, q) => { const i = l.indexOf(e); if (i >= 0) t0 = baseOf(q).slice(e.start, e.end); });
+  const t0 = baseOf(e.p).slice(e.start, e.end);
   const out = [];
   sugg.forEach((l, q) => { const t = baseOf(q); l.forEach(x => {
     if (x === e || (x.rule === e.rule && x.state === 'pending' && t.slice(x.start, x.end) === t0 && (e.gl || x.rep === e.rep))) out.push(x); }); });
@@ -863,15 +879,15 @@ async function openData(f, keep, guarded){
     const m = await Prote.load(f.name, f.buffer.slice(0), env);
     file = f; model = m; paras = Prote.paragraphsOf(model);
     docDirty = false; clearHistory(); chk.clear(); sel = null;
-    typo = paras.map(() => []); gl = paras.map(() => []);
+    typo = paras.map(() => []); gl = paras.map(() => []); pool = [];
     analyzeTypo(false, keep);
-    mergeAll(keep);
+    mergeAll();
+    glCheckAll(keep, true);   // avant l'affichage : les paragraphes déjà vérifiés sont repris tout de suite
     $('#drop').style.display = 'none'; $('#recentBox').style.display = 'none'; $('#page').style.display = 'block';
     if (f.path) addRecent(f.path);
     DOC_BTNS.forEach(s => $(s).disabled = false);
     lastTitle = null; syncUnsaved();
     renderAll(); if (!keep) $('#textPane').scrollTop = 0;
-    glCheckAll(keep);
   } catch (err) { busy(false); await alertBox('Impossible d’ouvrir ce fichier.\n\n' + (err.message || err), 'Ouverture impossible'); }
   busy(false);
 }
@@ -882,16 +898,37 @@ const initState = e => (S.autoAccept && !e.doubt && !e.gl) ? 'accepted' : 'pendi
 const baseOf = p => paras[p].base != null ? paras[p].base : paras[p].text;
 function analyzeTypo(keepStates, carry){
   paras.forEach((p, i) => {
-    const list = Prote.analyzeOne(model, paras, i, S);
     const prev = new Map((keepStates ? typo[i] : []).map(e => [keyOf(e), e.state]));
+    const list = typoList(i);
     list.forEach(e => { e.state = prev.get(keyOf(e)) || initState(e); });
-    if (carry && carry[i]) applyCarry(list, baseOf(i), carry[i]);
+    if (carry && carry[i] && carry[i].text === baseOf(i)) applyCarry(list, carry[i]);
     typo[i] = list;
   });
 }
-function applyCarry(list, text, keys){
-  const left = Object.assign({}, keys);
-  list.forEach(e => { const k = e.rule + '|' + text.slice(e.start, e.end) + '|' + (e.gl ? '' : e.rep); if (left[k]) { left[k]--; e.state = 'refused'; } });
+// une correction identique garde le même objet d'une analyse à l'autre : l'historique (Ctrl+Z) reste valable
+let pool = [];
+function typoList(i){
+  const known = pool[i] || (pool[i] = new Map());
+  return Prote.analyzeOne(model, paras, i, S).map(e => {
+    const k = keyOf(e), o = known.get(k);
+    if (o) return Object.assign(o, e);
+    known.set(k, e); return e;
+  });
+}
+// reporte les refus sur les mêmes corrections du nouveau texte (carry : voir makeCarry)
+function applyCarry(list, carry){
+  const same = (x, e) => x.rule === e.rule && x.t === carry.text.slice(e.start, e.end) && (e.gl || x.rep === e.rep);
+  const left = carry.items.filter(x => {
+    const e = list.find(e => same(x, e) && e.start === x.start && e.end === x.end);
+    if (e) e.state = 'refused';
+    return !e && x.start == null;
+  });
+  // position perdue (texte voisin modifié) : la correction semblable la plus proche
+  left.forEach(x => {
+    let best = null;
+    list.forEach(e => { if (e.state !== 'refused' && same(x, e) && (!best || Math.abs(e.start - x.near) < Math.abs(best.start - x.near))) best = e; });
+    if (best) best.state = 'refused';
+  });
 }
 let reTimer;
 function scheduleReanalyze(now){
@@ -909,7 +946,11 @@ function overlaps(a, b){
 function mergeOne(p){
   const dict = new Set(store.userDict);
   const g = (gl[p] || []).filter(e => !(e.rule === 'gl:spell' && dict.has(e.word)) && !typo[p].some(t => overlaps(t, e)));
+  const cur = sel && sel[0] === p && pop.style.display === 'block' ? sugg[p] && sugg[p][sel[1]] : null;
   sugg[p] = typo[p].concat(g).sort((x, y) => x.start - y.start || (x.end - x.start) - (y.end - y.start));
+  sugg[p].forEach(e => { e.p = p; });
+  // bulle ouverte : elle suit sa correction, dont le rang peut changer
+  if (cur) { const k = sugg[p].indexOf(cur); if (k >= 0) sel = [p, k]; else hidePop(); }
 }
 function mergeAll(){ sugg = []; for (let p = 0; p < paras.length; p++) mergeOne(p); }
 
@@ -931,22 +972,35 @@ function glStart(){
     packEl.textContent = '';
   } catch (e) { glFailed = true; console.error(e); glShowStatus(); }
 }
-function glSendOpts(){ if (glWorker) glWorker.postMessage({ cmd: 'opts', opts: glOpts() }); }
-function glCheckAll(carry){
+// résultats déjà obtenus, par texte de paragraphe : évite de tout revérifier après un enregistrement
+let glCache = new Map();
+function cachePut(text, m){
+  glCache.delete(text); glCache.set(text, { g: m.g, s: m.s, text });
+  if (glCache.size > 30000) glCache.delete(glCache.keys().next().value);
+}
+function glSendOpts(){ glCache.clear(); if (glWorker) glWorker.postMessage({ cmd: 'opts', opts: glOpts() }); }
+function glCheckAll(carry, quiet){
   if (!file) return;
   glJob++; glDone = 0;
-  const items = [];
-  paras.forEach((p, i) => { const t = baseOf(i); if (!p.skip && /\p{L}/u.test(t)) items.push({ job: glJob, p: i, text: t }); });
+  if (!S.glGrammar && !S.glSpell) { gl = paras.map(() => []); mergeAll(); glTotal = 0; if (!quiet) renderAll(); glShowStatus(); return; }
+  if (carry) glCarry = carry.slice();
+  const items = []; let reused = 0;
+  paras.forEach((p, i) => {
+    const t = baseOf(i); if (p.skip || !/\p{L}/u.test(t)) return;
+    const known = glCache.get(t);
+    if (known) { glApply(i, known); reused++; } else items.push({ job: glJob, p: i, text: t });
+  });
   glTotal = items.length;
-  if (!S.glGrammar && !S.glSpell) { gl = paras.map(() => []); mergeAll(); renderAll(); glTotal = 0; glShowStatus(); return; }
-  glCarry = carry || null;
+  if (reused && !quiet) renderAll();
   if (glReady) glWorker.postMessage({ cmd: 'check', replace: true, items });
   else glPendingItems = items;
   glShowStatus();
 }
-let glPendingItems = null, glCarry = null;
+let glPendingItems = null, glCarry = [];
 function glCheckOne(p){
   if (!glWorker || (!S.glGrammar && !S.glSpell)) return;
+  const known = glCache.get(baseOf(p));
+  if (known) { glApply(p, known); refreshPara(p); sideSoon(); return; }
   const msg = { cmd: 'check', front: true, items: [{ job: glJob, p, text: baseOf(p) }] };
   if (glReady) glWorker.postMessage(msg); else (glPendingItems = glPendingItems || []).unshift(msg.items[0]);
 }
@@ -960,9 +1014,21 @@ function glOnMessage(ev){
   }
   if (m.cmd === 'error') { console.error('Grammalecte :', m.msg); glFailed = true; glShowStatus(); return; }
   if (m.cmd === 'idle') { glShowStatus(); return; }
-  if (m.cmd !== 'res' || m.job !== glJob || !paras[m.p] || baseOf(m.p) !== m.text) return;
-  const p = m.p, old = new Map((gl[p] || []).map(e => [e.rule + '|' + e.start + '|' + e.end, e]));
-  const list = [];
+  if (m.cmd !== 'res' || m.job !== glJob) return;
+  if (!m.error) cachePut(m.text, m);
+  glDone++;
+  if (paras[m.p] && baseOf(m.p) === m.text) {
+    glApply(m.p, m); refreshPara(m.p);
+    // la bulle ouverte reste rattachée à sa marque, qui vient d'être redessinée
+    if (pop.style.display === 'block' && sel && sel[0] === m.p) { const el = markEl(m.p, sel[1]); if (el) el.classList.add('sel'); }
+  }
+  sideSoon();
+}
+function sideSoon(){ if (!sideTimer) sideTimer = setTimeout(() => { sideTimer = null; renderSide(); glShowStatus(); }, 350); }
+// installe les résultats de Grammalecte d'un paragraphe (états et objets existants conservés)
+function glApply(p, m){
+  const old = new Map((gl[p] || []).map(e => [e.rule + '|' + e.start + '|' + e.end, e]));
+  let list = [];
   for (const e of m.g) {
     // les règles sans option de Grammalecte arrivent en « notype » : on les classe
     const rule = e.type !== 'notype' ? 'gl:' + e.type : e.id === 'doublon' ? 'gl:doublon' : 'gl:autre';
@@ -970,11 +1036,14 @@ function glOnMessage(ev){
     list.push({ start: e.start, end: e.end, rep: e.sugg[0] != null ? e.sugg[0] : null, alts: e.sugg, rule, gl: true, doubt: true, msg, url: e.url || null });
   }
   for (const e of m.s) list.push({ start: e.start, end: e.end, rep: e.sugg[0] != null ? e.sugg[0] : null, alts: e.sugg, rule: 'gl:spell', gl: true, doubt: true, word: e.word, msg: 'Mot absent du dictionnaire' });
-  list.forEach(e => { const o = old.get(e.rule + '|' + e.start + '|' + e.end); e.state = o ? o.state : 'pending'; if (o && o.state === 'accepted') e.rep = o.rep; });
-  if (glCarry && glCarry[p]) applyCarry(list, m.text, glCarry[p]);
-  gl[p] = list; mergeOne(p); refreshPara(p);
-  glDone++;
-  if (!sideTimer) sideTimer = setTimeout(() => { sideTimer = null; renderSide(); glShowStatus(); }, 350);
+  list = list.map(e => {
+    const o = old.get(e.rule + '|' + e.start + '|' + e.end);
+    if (!o) { e.state = 'pending'; return e; }
+    const rep = o.state === 'accepted' ? o.rep : e.rep;
+    return Object.assign(o, e, { rep });
+  });
+  if (glCarry[p]) { if (glCarry[p].text === m.text) applyCarry(list, glCarry[p]); delete glCarry[p]; }
+  gl[p] = list; mergeOne(p);
 }
 function glShowStatus(){
   const el = $('#glStatus');
@@ -1018,7 +1087,8 @@ function markHtml(p, i){
 function paraInner(p){
   const t = baseOf(p), list = sugg[p] || [];
   let h = '', pos = 0;
-  list.forEach((e, i) => { if (e.start < pos) return; h += plain(t.slice(pos, e.start)); h += markHtml(p, i); pos = e.end; });
+  const acc = list.filter(e => e.gl && e.state === 'accepted');
+  list.forEach((e, i) => { if (e.start < pos || (e.state !== 'accepted' && acc.some(a => a !== e && overlaps(a, e)))) return; h += plain(t.slice(pos, e.start)); h += markHtml(p, i); pos = e.end; });
   return h + plain(t.slice(pos));
 }
 const paraHtml = p => '<div class="para' + (paras[p].base != null ? ' edited' : '') + '" id="pp' + p + '" data-p="' + p + '"><button class="pen" title="Modifier ce paragraphe">✎</button>' + paraInner(p) + '</div>';
@@ -1183,7 +1253,7 @@ function showCtx(x, y, items){
 document.addEventListener('mousedown', e => { if (!e.target.closest('#ctx')) hideCtx(); });
 document.addEventListener('scroll', hideCtx, true);
 window.addEventListener('blur', hideCtx);
-const quoteOf = x => { let t = ''; sugg.forEach((l, q) => { if (l.includes(x)) t = baseOf(q).slice(x.start, x.end); }); return t.length > 30 ? t.slice(0, 30) + '…' : t; };
+const quoteOf = x => { const t = baseOf(x.p).slice(x.start, x.end); return t.length > 30 ? t.slice(0, 30) + '…' : t; };
 const vis = s => s == null ? '' : s.replace(/\u00a0/g, '⍽').replace(/\u202f/g, '‿') || '∅';
 // actions sur une liste de corrections
 function actOn(list, st){
@@ -1287,16 +1357,18 @@ $('#prevBtn').onclick = () => navGo(-1);
 let sel = null;
 const pop = $('#pop');
 function hidePop(){ pop.style.display = 'none'; document.querySelectorAll('.mk.sel').forEach(m => m.classList.remove('sel')); }
+const markEl = (p, i) => document.querySelector('.mk[data-p="' + p + '"][data-i="' + i + '"]');
 function focusMark(p, i){
-  let el = document.querySelector('.mk[data-p="' + p + '"][data-i="' + i + '"]');
-  if (!el) { const pe = document.getElementById('pp' + p); if (pe) pe.scrollIntoView({ block: 'center' }); el = document.querySelector('.mk[data-p="' + p + '"][data-i="' + i + '"]'); }
-  if (!el) return;
+  let el = markEl(p, i);
+  // correction masquée par une autre qui la chevauche : la bulle s'ouvre sur la marque visible
+  if (!el) { const e = sugg[p][i], k = sugg[p].findIndex((x, j) => overlaps(x, e) && markEl(p, j)); if (k >= 0) el = markEl(p, k); }
+  if (!el) { sel = [p, i]; const pe = document.getElementById('pp' + p); if (pe) pe.scrollIntoView({ block: 'center' }); return; }
   el.scrollIntoView({ block: 'center' });
-  showPop(el);
+  showPop(el, i);
 }
-function showPop(el){
+function showPop(el, idx){
   hidePop();
-  const p = +el.dataset.p, i = +el.dataset.i, e = sugg[p][i]; sel = [p, i];
+  const p = +el.dataset.p, i = idx != null ? idx : +el.dataset.i, e = sugg[p][i]; sel = [p, i];
   el.classList.add('sel');
   const t = baseOf(p), orig = t.slice(e.start, e.end);
   const st = { pending: e.gl ? 'À vérifier' : e.doubt ? 'Cas douteux, à vérifier' : 'À traiter', accepted: 'Acceptée', refused: e.gl ? 'Ignorée' : 'Refusée' }[e.state];
@@ -1392,31 +1464,52 @@ document.addEventListener('keydown', ev => {
 });
 
 /* ================= Modification manuelle ================= */
-function refusedKeys(p){
-  const out = {}, t = baseOf(p);
-  (sugg[p] || []).filter(e => e.state === 'refused').forEach(e => { const k = e.rule + '|' + t.slice(e.start, e.end) + '|' + (e.gl ? '' : e.rep); out[k] = (out[k] || 0) + 1; });
-  return out;
+// corrections refusées du paragraphe p, avec leur position dans le nouveau texte nb (null si perdue)
+function makeCarry(p, nb){
+  const ref = (sugg[p] || []).filter(e => e.state === 'refused'); if (!ref.length) return null;
+  const t = baseOf(p), at = new Map();
+  Prote.diff(t, nb).map.forEach((o, k) => { if (o >= 0) at.set(o, k); });
+  return { text: nb, items: ref.map(e => {
+    let start = null, end = null;
+    if (e.end > e.start) { const a = at.get(e.start), b = at.get(e.end - 1); if (a != null && b != null) { start = a; end = b + 1; } }
+    else { const a = at.get(e.start), b = at.get(e.start - 1); start = end = b != null ? b + 1 : a != null ? a : null; }
+    let near = start, k = e.start; while (near == null && k > 0) { const a = at.get(--k); if (a != null) near = a + e.start - k; }
+    return { rule: e.rule, t: t.slice(e.start, e.end), rep: e.rep, start, end, near: near || 0 };
+  }) };
 }
-const acceptedOf = p => (sugg[p] || []).filter(e => e.state === 'accepted' && e.rep != null);
+function acceptedOf(p){
+  const acc = (sugg[p] || []).filter(e => e.state === 'accepted' && e.rep != null);
+  return acc.some(e => e.gl) ? acc.filter((e, i) => !acc.slice(0, i).some(x => overlaps(x, e))) : acc;   // jamais deux corrections au même endroit
+}
 const curText = p => Prote.applyText(baseOf(p), acceptedOf(p));   // texte tel qu'il sera enregistré
 // remplace le texte d'un paragraphe (les corrections acceptées y sont intégrées, les refus conservés)
 function setParaText(p, nb){
   const prev = { base: paras[p].base, baseMap: paras[p].baseMap, typo: typo[p], gl: gl[p] };
-  const carry = refusedKeys(p);
+  const carry = makeCarry(p, nb);
+  hidePop();
   const d = Prote.diff(paras[p].text, nb);
   paras[p].base = nb; paras[p].baseMap = d.map;
-  const list = Prote.analyzeOne(model, paras, p, S);
+  pool[p] = null;
+  const list = typoList(p);
   list.forEach(e => { e.state = initState(e); });
-  applyCarry(list, nb, carry);
+  if (carry) { applyCarry(list, carry); glCarry[p] = carry; }
   typo[p] = list; gl[p] = []; mergeOne(p);
   return { p, prev, next: { base: nb, baseMap: d.map, typo: list } };
 }
 // enregistre dans l'historique une ou plusieurs modifications de paragraphes
 function recordParas(chs, label){
+  // remet un paragraphe dans l'un de ses deux états, selon les réglages actuels
+  const back = (c, to) => {
+    const p = c.p, x = c[to]; c[to === 'prev' ? 'next' : 'prev'].gl = gl[p]; hidePop();
+    paras[p].base = x.base; paras[p].baseMap = x.baseMap;
+    const known = new Map(x.typo.map(e => [keyOf(e), e])); pool[p] = new Map(known);
+    typo[p] = typoList(p); typo[p].forEach(e => { if (!known.has(keyOf(e))) e.state = initState(e); });
+    gl[p] = x.gl || []; mergeOne(p);
+  };
   const paint = () => { if (chs.length > 150) renderText(); else chs.forEach(c => refreshPara(c.p)); renderSide(); };
   return record(label,
-    () => { chs.forEach(({ p, prev }) => { paras[p].base = prev.base; paras[p].baseMap = prev.baseMap; typo[p] = prev.typo; gl[p] = prev.gl; mergeOne(p); }); paint(); },
-    () => { chs.forEach(({ p, next }) => { paras[p].base = next.base; paras[p].baseMap = next.baseMap; typo[p] = next.typo; gl[p] = []; mergeOne(p); }); paint(); chs.forEach(c => glCheckOne(c.p)); });
+    () => { chs.forEach(c => back(c, 'prev')); paint(); chs.forEach(c => glCheckOne(c.p)); },
+    () => { chs.forEach(c => back(c, 'next')); paint(); chs.forEach(c => glCheckOne(c.p)); });
 }
 let activeEdit = null;   // paragraphe en cours de modification : fonction de validation
 function commitEdit(){ if (activeEdit) activeEdit(true); }
@@ -1473,7 +1566,7 @@ async function confirmPending(){
 async function writePath(path, bytes){ await TAURI.core.invoke('write_file', bytes, { headers: { path: encodeURIComponent(path) } }); }
 // après enregistrement : on recharge le document corrigé en gardant les refus
 async function reloadFrom(bytes, target){
-  const carry = sugg.map((l, p) => refusedKeys(p));
+  const carry = sugg.map((l, p) => makeCarry(p, curText(p)));
   const filt = filter;
   await openData(Object.assign({ buffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) }, target), carry);
   filter = filt; renderSide();
@@ -1491,8 +1584,8 @@ async function saveDoc(){
     let bakNote = '';
     if (file.path) {
       if (S.backup && !backedUp.has(file.path)) {
-        const ok = await TAURI.core.invoke('backup_file', { path: file.path }).catch(() => false);
-        bakNote = ok ? ' (copie de l’original : ' + basename(file.path) + '.bak)' : ' (la copie .bak n’a pas pu être créée)';
+        const r = await TAURI.core.invoke('backup_file', { path: file.path }).catch(() => 'echec');
+        bakNote = r === 'creee' ? ' (copie de l’original : ' + basename(file.path) + '.bak)' : r === 'conservee' ? ' (copie de l’original déjà présente : ' + basename(file.path) + '.bak)' : ' (la copie .bak n’a pas pu être créée)';
         backedUp.add(file.path);
       }
       await writePath(file.path, bytes);

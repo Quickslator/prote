@@ -88,6 +88,7 @@
     { group: 'Espaces superflues', items: [
       { key: 'collapseSpaces', label: 'Réduire les espaces multiples', type: 'check' },
       { key: 'trailingSpaces', label: 'Supprimer les espaces en fin de paragraphe', type: 'check' },
+      { key: 'strayNbsp', label: 'Insécable ou fine injustifiée → espace normale', type: 'check' },
     ]},
     { group: 'Orthographe et grammaire (Grammalecte)', items: [
       { key: 'glGrammar', label: 'Vérifier la grammaire', type: 'check' },
@@ -116,7 +117,7 @@
     dialogueDash: 'em', dialogueSpace: 'normal', inciseDash: 'en', inciseSpace: 'normal', listDash: 'en', separatorDash: 'en', intervalDash: true, doubleHyphen: 'ellipsis',
     thousands: 'nbsp', thousands4: false, decimalTriads: true, decimalComma: true, hours: 'nbsp', hoursZeros: false, ordinals: true, ordinalSup: true, numero: true,
     mrToM: true, abbrevSup: false, ligatures: true, accentCaps: true, multiply: true, minusSign: true,
-    collapseSpaces: true, trailingSpaces: true,
+    collapseSpaces: true, trailingSpaces: true, strayNbsp: true,
     glGrammar: true, glSpell: true, glVirg: true, glMaj: true, glNeg: false, glRedon: false,
     autoAccept: false, backup: true,
     protectUrls: true, skipEnglish: false, exceptions: '',
@@ -152,6 +153,7 @@
     low: ['Espaces', 'Espaces en trop (ponctuation, parenthèses)'],
     trailing: ['Espaces', 'Espaces en fin de paragraphe'],
     spaces: ['Espaces', 'Deux espaces ou plus'],
+    stray: ['Espaces', 'Insécable ou fine injustifiée'],
     nounnum: ['Insécables', 'Entre nom et chiffre'],
     numnoun: ['Insécables', 'Entre nombre et nom'],
     names: ['Insécables', 'Noms de personnes'],
@@ -211,12 +213,17 @@
   const STOPWORDS = new Set(('et ou à au aux de des du d en par pour sur sous avec dans mais ni qui que qu ont sont est était sera se sa son ses ' +
     'le la les l un une il elle on je j tu nous vous ils elles ce cet cette ces y ne n comme plus moins ou où si dont lui leur leurs me te s c ' +
     'avant après entre vers chez contre sans selon depuis pendant puis alors donc car or soit ans').split(' '));
+  // « plan B. Marie partit » : la lettre isolée n'est pas l'initiale d'un prénom
+  const RE_LETTER_LABEL = /(?<!\p{L})(?:plans?|vitamines?|groupes?|types?|séries?|classes?|catégories?|points?|lettres?|options?|blocs?|zones?|sections?|salles?|portes?|faces?|côtés?|niveaux?|hépatites?|étapes?|parties?|annexes?|bâtiments?|escaliers?|équipes?|lignes?|quais?|notes?)\s$/iu;
+  const SENTENCE_WORDS = new Set('Il Elle Ils Elles On Je Tu Nous Vous Le La Les Un Une Des Ce Cette Ces Cela Ça Et Mais Puis Alors Donc Or Car Son Sa Ses Mon Ma Mes Dans En Quand Si Pour Sans Avec'.split(' '));
+  // points qui ne terminent pas forcément une phrase
+  const ABBREVS = new Set('etc env chap vol fig coll éd ibid op cit art sect hab max min tél réf suiv trad ann bibl dir append appt apt boul bull dép div doc édit encycl ex fasc géogr hist ill inf introd loc math ms néol obs par paragr part pl préf prof prov rem rép sept oct nov déc janv févr juill sup suppl trim univ var version'.split(' '));
   const QUOTES = { french: ['«', '»'], english: ['“', '”'], straight: ['"', '"'], chevrons: ['‹', '›'] };
   const QCHARS = '"“”«»„‹›';
 
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const RE_NOUN_NUM = new RegExp('(?<![\\p{L}\\d])(' + NOUNS_BEFORE_NUMBER.flatMap(w => [w, capFirst(w)]).map(reEsc).join('|') +
-    ')( )(?=\\p{Lu}?-?\\d|[IVXLC]+(?![\\p{L}\\d]))', 'gu');
+    ')( )(?=\\p{Lu}?-?\\d|[IVXLC]+(?![\\p{L}\\d\'’]))', 'gu');
   const RE_MULT = new RegExp('(\\d(?:[' + WSC + ']?(?:cm|mm|km|m|px|po|pt))?)([' + WSC + ']?)[xX]([' + WSC + ']?)(?=\\d)', 'gu');
   const RE_MINUS = new RegExp('(?<=^|[' + WSC + '(\\[=/])-(?=\\d)', 'gu');
   // abréviation collée à un chiffre : « p.12 » → « p. 12 »
@@ -518,7 +525,11 @@
       for (const m of text.matchAll(/(?<![\p{L}\d.])(\p{Lu}\.(?:-?\p{Lu}\.)*)( )(?=\p{Lu}\p{Ll})/gu)) {
         if (prot[m.index]) continue;
         if (/[.!?…]\s*$/.test(text.slice(0, m.index)) || m.index === 0) { if (m[1].length === 2 && m[1] === 'A.') continue; }
-        add(m.index + m[1].length, m.index + m[1].length + 1, NBSP, 'names');
+        const single = m[1].length === 2;
+        if (single && RE_LETTER_LABEL.test(text.slice(Math.max(0, m.index - 16), m.index))) continue;
+        const nextw = (/^\p{L}+/u.exec(text.slice(m.index + m[0].length)) || [''])[0];
+        add(m.index + m[1].length, m.index + m[1].length + 1, NBSP, 'names',
+          single && SENTENCE_WORDS.has(nextw) ? { doubt: true, msg: 'Initiale ou fin de phrase ?' } : {});
       }
     }
     if (S.particles) {
@@ -591,6 +602,7 @@
         if (/^\d{4}$/.test(m[1]) && +d >= 1000 && +d <= 2099) continue;
         const w = (/^\p{Ll}+/u.exec(text.slice(m.index + m[0].length)) || [''])[0];
         if (STOPWORDS.has(w)) continue;
+        if (w === 'x' && isDigit(text.slice(m.index + m[0].length + 1).trimStart()[0])) continue;   // 10 x 20 : voir « multiply »
         add(m.index + m[1].length, m.index + m[1].length + 1, sp, 'numnoun');
       }
     }
@@ -663,7 +675,35 @@
         add(m.index, m.index + m[0].length, special || ' ', 'spaces');
       }
     }
+    if (S.strayNbsp) for (const e of strayEdits(text, S, info)) add(e.start, e.end, ' ', 'stray', e.o);
     return resolve(out);
+  }
+
+  /* Insécables et fines injustifiées. Pour savoir si une insécable est voulue, on analyse le même
+   * paragraphe avec des espaces normales : si une règle y remettrait une insécable, on la garde.
+   * Les réglages « ne pas toucher » sont activés pour cette question : une insécable admise par
+   * l'usage n'est jamais signalée, même si le préréglage ne la réclame pas. */
+  function strayEdits(text, S, info) {
+    const cand = [];
+    for (let i = 1; i < text.length - 1; i++) {
+      const c = text[i];
+      if (c === ' ' || !isWS(c)) continue;
+      const p = text[i - 1], q = text[i + 1];
+      if (!(isLetter(p) || isDigit(p) || '.,!?…»”")]'.includes(p)) || !(isLetter(q) || isDigit(q) || '«“"(['.includes(q))) continue;
+      if (isDigit(p) && isDigit(q)) continue;
+      const before = text.slice(Math.max(0, i - 24), i);
+      if (/(?<!\p{L})\p{Lu}\.$/u.test(before) && /^\p{Lu}\./u.test(text.slice(i + 1, i + 3))) continue;   // J. R. R. Tolkien
+      const w = /(?<!\p{L})(\p{Ll}{3,})\.$/u.exec(before);
+      const sure = !!w && !ABBREVS.has(w[1]) && (/\p{Lu}/u.test(q) || '«“"(['.includes(q));
+      cand.push({ start: i, end: i + 1, o: sure ? {} : { doubt: true, msg: 'Espace insécable ou fine inutile ici ?' } });
+    }
+    if (!cand.length) return cand;
+    const chars = text.split('');
+    for (const e of cand) chars[e.start] = ' ';
+    const S2 = Object.assign({}, S, { strayNbsp: false, nbspAbbrev: true, initials: true, particles: true, romanNames: true, coords: true });
+    for (const k of ['nounNumber', 'numberNoun', 'monthYear', 'units', 'phone', 'thousands', 'hours']) if (S2[k] === 'off') S2[k] = 'nbsp';
+    const wanted = analyzeParagraph(chars.join(''), S2, info).filter(e => e.rep.includes(NBSP) || e.rep.includes(THIN));
+    return cand.filter(c => !wanted.some(e => e.start < c.end && c.start < e.end));
   }
 
   function sentenceStart(text, i) {

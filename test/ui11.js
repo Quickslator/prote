@@ -33,16 +33,16 @@ const root = path.resolve(__dirname, '..');
   // ouvrir, modifier, puis ouvrir un autre fichier par glisser-déposer : la question est cliquable
   await ev(`window.__next = 'C:\\\\Trad\\\\sample9.txt'`); await pg.click('#openBtn'); await pg.waitForSelector('#pp0');
   await pg.waitForTimeout(600);
-  await pg.dblclick('#pp1'); await pg.fill('#pp1 textarea', 'Modifié.'); await pg.click('#stats');
+  await pg.dblclick('#pp1', { position: { x: 60, y: 12 } }); await pg.fill('#pp1 textarea', 'Modifié.'); await pg.click('#stats');
   await ev(`window.__L['tauri://drag-drop']({ payload: { paths: ['C:\\\\Trad\\\\sample.txt'] } })`); await pg.waitForTimeout(300);
   assert(!(await vis('#busy')), 'écran « Ouverture… » par-dessus la question');
   await pg.click('#askBtns button:has-text("Annuler")'); await pg.waitForTimeout(200);
-  assert.strictEqual(await pg.title(), 'sample9.txt • — Prote 0.7.0');
+  assert.strictEqual(await pg.title(), 'sample9.txt • — Prote 0.7.1');
   // Ctrl+W : question, Ne pas enregistrer → retour à l'accueil avec les récents
   await pg.mouse.click(5, 400); await pg.keyboard.press('Control+w'); await pg.waitForTimeout(200);
   console.log('question :', await pg.innerText('#askTitle'));
   await pg.click('#askBtns button:has-text("Ne pas enregistrer")'); await pg.waitForTimeout(200);
-  assert(await vis('#drop')); assert(!(await vis('#page'))); assert.strictEqual(await pg.title(), 'Prote 0.7.0');
+  assert(await vis('#drop')); assert(!(await vis('#page'))); assert.strictEqual(await pg.title(), 'Prote 0.7.1');
   assert(await ev(`document.querySelector('#saveBtn').disabled`));
   console.log('après fermeture :', (await pg.innerText('#recentBox')).replace(/\n/g, ' | '), '— volet :', await pg.innerText('#counts'));
   // récents dans le menu ☰ ; ouvrir depuis le menu
@@ -51,7 +51,7 @@ const root = path.resolve(__dirname, '..');
   console.log('sous-menu :', (await pg.innerText('#mRecent .subMenu')).replace(/\n/g, ' | '));
   await pg.screenshot({ path: '/tmp/shots/10-submenu.png' });
   await pg.hover('#mRecent [data-rp="0"]'); await pg.click('#mRecent [data-rp="0"]'); await pg.waitForSelector('#pp0'); await pg.waitForTimeout(500);
-  assert.strictEqual(await pg.title(), 'sample9.txt — Prote 0.7.0');
+  assert.strictEqual(await pg.title(), 'sample9.txt — Prote 0.7.1');
   // fermeture de la fenêtre demandée par Rust
   await pg.dblclick('#pp0'); await pg.fill('#pp0 textarea', 'X'); await pg.click('#stats'); await pg.waitForTimeout(500);
   await ev(`(() => { window.__L['prote-close-requested'](); })()`); await pg.waitForTimeout(200);

@@ -1,7 +1,7 @@
 PROTE 0.7 — correcteur typographique, orthographique et grammatical hors ligne
 ==============================================================================
 
-VERSION INSTALLÉE  : Prote_0.7.0_x64-setup.exe (installateur) ou Prote-portable.exe, produits par GitHub.
+VERSION INSTALLÉE  : Prote_0.7.1_x64-setup.exe (installateur) ou Prote-portable.exe, produits par GitHub.
 VERSION NAVIGATEUR : ouvrir dist/index.html dans Edge, Chrome ou Firefox.
 
 UTILISATION
